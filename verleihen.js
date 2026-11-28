@@ -111,11 +111,17 @@ export function verleihFeld(x, { speichern, name, neuZeichnen }) {
       return;
     }
     const n = ueberfaellig(v);
+    // „✓ Zurückbekommen“ (seit 0.40, Durchsicht 28.11.2026: vorher erst ein Datumsfeld, dann „Speichern“): ein Tippen trägt heute ein.
+    // Nur für einen anderen Tag der kleine Knopf darunter. Liegt „Verliehen am“ in der Zukunft, geht es nur mit Datum.
+    const heute = isoVon(datumWert());
+    const zurueck = el("button", { type: "button", class: "btn primary" }, "✓ Zurückbekommen");
+    zurueck.onclick = () => tag0(heute) < tag0(v.seit) ? zurueckFormular()
+      : speichereMit(zurueck, { verliehen: null, verleihVerlauf: [{ an: v.an, seit: v.seit, zurueck: heute }, ...verlauf].slice(0, MAX_VERLAUF) }, `${name} ist wieder da`);
     fuellen(el("strong", {}, "🤝 Verliehen"),
       el("p", {}, `An ${v.an} am ${datumText(v.seit)} (${seitText(v.seit)}).`),
       v.bis ? el("p", { class: n ? "ueberfaellig" : "hint" }, n ? `⏰ Sollte am ${datumText(v.bis)} zurück sein – seit ${tage(n)} überfällig.` : `Zurück bis ${datumText(v.bis)}.`) : null,
-      el("div", { class: "actions wrap" }, el("button", { type: "button", class: "btn", onclick: () => formular(v) }, "Ändern"),
-        el("button", { type: "button", class: "btn primary", onclick: zurueckFormular }, "✓ Zurückbekommen")),
+      el("div", { class: "actions wrap" }, el("button", { type: "button", class: "btn", onclick: () => formular(v) }, "Ändern"), zurueck),
+      el("button", { type: "button", class: "link verleih-anders", onclick: zurueckFormular }, "An einem anderen Tag zurückbekommen?"),
       frueher);
   }
   zeigen();

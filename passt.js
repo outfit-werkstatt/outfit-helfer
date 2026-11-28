@@ -5,8 +5,8 @@ import { el, fill, field, choice, beschreibung } from "./ui.js?v=21";
 import { nrText } from "./speicher.js?v=12";
 import { stilAktuell } from "./stil.js?v=22";
 import { kandidaten, kombinationen, kombinationenSituation, kaufideen, ANLAESSE, SCHICK_WAHL, TEMPERATUREN, WETTER } from "./regeln.js?v=23";
-import { chatgptPanel, bildPaketBereich, chatMerkLeeren, chatHatAntwort } from "./chatgpt.js?v=25";
-import { speichernKnopf } from "./fertig.js?v=12";
+import { chatgptPanel, bildPaketBereich, chatMerkLeeren, chatHatAntwort } from "./chatgpt.js?v=26";
+import { speichernKnopf } from "./fertig.js?v=13";
 
 // Pro Sitzung gemerkt: abgewählte Ordner (neue Ordner sind damit automatisch angehakt) und der Schalter „Meinen Stil beachten“,
 // dazu hier in „Was passt dazu?“, ob die Vorschläge der App und „Ordner und Mein Stil“ aufgeklappt sind

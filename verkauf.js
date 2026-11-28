@@ -63,9 +63,8 @@ export function verkaufKurz(t) {
 // Zeichen auf dem Foto im Kleiderschrank
 export const verkaufZeichen = t => t.verkauf === ZUM_VERKAUF ? "💰" : t.verkauf === EINGESTELLT ? "📦" : t.verkauf === VERKAUFT ? "✅" : null;
 
-// Alles zurück auf „nicht verkaufen“ (die Felder bleiben im Teil, aber leer). Der Kaufpreis bleibt: Er gehört zum Teil, nicht zum Verkauf.
-// Seit 0.39 nur noch für „Auswählen“ im Kleiderschrank; die Knöpfe beim Teil lassen Preis und Plattform beim Zurückgehen stehen.
-export const KEIN_VERKAUF = { verkauf: null, preis: null, erloes: null, eingestelltAm: null, verkauftAm: null, plattform: null };
+// Zurück zu „Behalten“ setzt nur verkauf auf null (seit 0.39 beim Teil, seit 0.40 auch bei „Auswählen“): Preis, Plattform und Daten
+// bleiben gespeichert, falls sie es sich anders überlegt. Gezählt wird nur „✅ Verkauft“.
 
 // Feld „Verkaufen“ in der Teil-Ansicht, unter „🏷 Für Vinted“ und seit 0.32 beim Ding im Haushalt. Speichert sofort.
 // nachher(teil) nach jeder Änderung (z. B. die ganze Ansicht neu zeichnen); ohne nachher zeichnet sich nur das Feld selbst neu.

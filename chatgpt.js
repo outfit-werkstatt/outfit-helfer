@@ -17,7 +17,7 @@ import { nrText, getMeta, setMeta, getPhoto } from "./speicher.js?v=12";
 import { stilAktuell, stilZeilen } from "./stil.js?v=22";
 import { imChat } from "./regeln.js?v=23";
 import { GROUPS, GROUP_OF } from "./ki.js?v=9";
-import { speichernKnopf } from "./fertig.js?v=12";
+import { speichernKnopf } from "./fertig.js?v=13";
 
 const MAX_ANTWORT = 20000, MAX_ZUSATZ = 500; // Zusatz: beim Koffer bis 500 Zeichen (Reise beschreiben), sonst 300
 // Pro Sitzung gemerkt (Ansichten werden bei jedem Tippen neu gezeichnet). Antwort und Zusatz getrennt je Frage,

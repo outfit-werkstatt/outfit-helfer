@@ -5,22 +5,22 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=21";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=22";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=40";
-import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=31";
-import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=28";
-import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=12";
-import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=25";
-import { renderVinted } from "./vinted.js?v=19";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=41";
+import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=32";
+import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=29";
+import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=13";
+import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=26";
+import { renderVinted } from "./vinted.js?v=20";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=9";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=8";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=8";
-import { renderKisten, kistenLaden } from "./umzug.js?v=8";
+import { renderKoffer } from "./koffer.js?v=10";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=9";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=9";
+import { renderKisten, kistenLaden } from "./umzug.js?v=9";
 import { renderWunsch, wunschLaden } from "./wunsch.js?v=1";
-import { renderSchonDa } from "./schonda.js?v=5";
-import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText, KEIN_VERKAUF,
-  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=7";
-import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=2";
+import { renderSchonDa } from "./schonda.js?v=6";
+import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,
+  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=8";
+import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=3";
 import { tourEinrichten } from "./tour.js?v=1";
 import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei } from "./bewegung.js?v=2";
 
@@ -85,6 +85,8 @@ addEventListener("popstate", e => {
 history.scrollRestoration = "manual"; // die Stelle merken wir uns selbst (y im Verlauf)
 async function show(y) {
   auswahl = null; bearbeitet = false; geaendert = () => false; // Auswählen und „Angaben ändern“ enden, sobald man die Ansicht wechselt
+  // Neuer Ordner (seit 0.40): gleich „Teile antippen“ statt eines leeren Ordners. Nur einmal, nicht wieder beim Zurückkommen.
+  if (current.waehlen) { auswahl = new Set(); delete current.waehlen; history.replaceState(current, ""); }
   mehrfach = current.zusammenstellen ? new Set() : null; // „＋ Eigenes Outfit zusammenstellen“ beginnt gleich mit dem Antippen
   $("ansichtStart").hidden = current.v !== "start"; $("ansicht").hidden = current.v === "start";
   try { await render(); } catch (e) { fehlerToast("Anzeigen hat nicht geklappt", e); console.error(e); }
@@ -147,6 +149,14 @@ function schwebeEinrichten() {
   }, { passive: true });
   document.addEventListener("focusin", () => { if (tipptGerade()) schwebeZeigen(false); });
 }
+// „Angaben ändern“ (seit 0.40, Durchsicht 28.11.2026: unten angetippt, landete man mitten im Formular): weich zum Anfang des Formulars.
+// Oben bleibt Platz für die Uhrzeit (der Streifen body::before), und die Zurück-Leiste kommt dabei nicht herein.
+function formularZeigen(e) {
+  const r = $("rahmen"), uhr = parseFloat(getComputedStyle(document.body, "::before").height) || 0;
+  schwebe.ruhe = Date.now() + 1200; schwebeZeigen(false);
+  const ziel = Math.max(0, r.scrollTop + e.getBoundingClientRect().top - r.getBoundingClientRect().top - uhr - 12);
+  r.scrollTo({ top: ziel, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 // Für Ansichten, deren Arbeit länger dauert (KI, Fotos speichern): neu zeichnen nur, wenn sie noch in derselben Ansicht ist und nichts
 // bearbeitet (seit 0.33.2, Durchsicht 19.11.2026: sonst wäre z. B. ein inzwischen geöffnetes „Angaben ändern“ weg)
 function neuZeichnenHier() { const hier = current; return () => current === hier && !bearbeitet ? neuZeichnen() : Promise.resolve(); }
@@ -192,7 +202,7 @@ async function render() {
     const [kisten, wuensche] = await Promise.all([kistenLaden(), wunschLaden()]);
     if (nr !== zeichnung) return;
     return renderHaushalt(box, kopf, s, url, { go, back,
-      schutz: f => { bearbeitet = true; geaendert = f; }, frei: () => { bearbeitet = false; geaendert = () => false; } }, neuZeichnenHier(),
+      schutz: f => { bearbeitet = true; geaendert = f; }, frei: () => { bearbeitet = false; geaendert = () => false; }, formularZeigen }, neuZeichnenHier(),
       { kisten, wunschOffen: wuensche.filter(w => !w.erledigt).length });
   }
   // Umzugskisten und Wunschliste (seit 0.32, aus dem Haushalt)
@@ -233,7 +243,7 @@ async function render() {
   renderStart(items, folders, stil, letzte, sonst, naechste, outfits, dinge, looks);
   if (bereich !== "haushalt") { haus.replaceChildren(); return; }
   await renderHaushalt(haus, () => null, { v: "haushalt" }, url, { go, back,
-    schutz: f => { bearbeitet = true; geaendert = f; }, frei: () => { bearbeitet = false; geaendert = () => false; } }, neuZeichnenHier(),
+    schutz: f => { bearbeitet = true; geaendert = f; }, frei: () => { bearbeitet = false; geaendert = () => false; }, formularZeigen }, neuZeichnenHier(),
     { kisten, wunschOffen: wuensche.filter(w => !w.erledigt).length });
 }
 // Startseite: Bereich „Kleidung“ oder „Haushalt“ (seit 0.35, Wunsch 23.11.2026). Gemerkt auf diesem Gerät (nur eine Einstellung,
@@ -355,8 +365,8 @@ function renderStart(items, folders, stil, letzte, sonst, naechste, outfits, din
   neu.onclick = () => nameEditor($("ordnerEditor"), "", folders, async name => {
     const f = { id: "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name };
     await setFolders([...folders, f]); ordnerMelden();
-    toast(`Ordner „${name}“ angelegt`);
-    go({ v: "liste", id: f.id });
+    toast(`Ordner „${name}“ angelegt – tippe die Teile an, die hinein sollen`);
+    go({ v: "liste", id: f.id, waehlen: true });
   });
   // „♻️ Aussortiert“: öffnet den zuletzt gewählten Bereich, sonst „Zum Verkaufen“, sonst den ersten mit Teilen
   const bereiche = { [NICHT]: nichtAn(da), [L_VERKAUF]: da.filter(imVerkauf), [L_VERKAUFT]: verkaufteVon(items) };
@@ -372,16 +382,21 @@ function renderStart(items, folders, stil, letzte, sonst, naechste, outfits, din
   fill($("nummernKarte"), nummernKarte(items, naechste));
 }
 // Name für neuen oder umbenannten Ordner eingeben (max. 30 Zeichen, nicht doppelt)
+// Was am Namen eines Ordners nicht stimmt (sonst null): leer, oder gibt es schon (auch die festen Namen wie „Papierkorb“)
+function ordnerNameFehler(name, folders, selfId = null) {
+  const lower = name.toLowerCase();
+  if (!name) return "Bitte einen Namen eintippen.";
+  if (FESTE_NAMEN.some(n => n.toLowerCase() === lower) || folders.some(f => f.id !== selfId && f.name.toLowerCase() === lower)) return "Diesen Namen gibt es schon.";
+  return null;
+}
+// Feld zum Anlegen eines neuen Ordners (Startseite); Umbenennen geht seit 0.40 direkt im Ordner
 function nameEditor(box, start, folders, onOk, selfId = null) {
   const input = el("input", { type: "text", maxLength: 30, value: start, placeholder: "z. B. Sommer, Arbeit, Urlaub", "aria-label": "Name des Ordners", autocomplete: "off" });
   const msg = el("div", { class: "note" }), ok = el("button", { type: "button", class: "btn primary" }, start ? "Speichern" : "Anlegen");
   const close = () => { box.hidden = true; box.replaceChildren(); };
   ok.onclick = async () => {
-    const name = clean(input.value), lower = name.toLowerCase();
-    if (!name) { msg.textContent = "Bitte einen Namen eintippen."; return; }
-    if (FESTE_NAMEN.some(n => n.toLowerCase() === lower) || folders.some(f => f.id !== selfId && f.name.toLowerCase() === lower)) {
-      msg.textContent = "Diesen Namen gibt es schon."; return;
-    }
+    const name = clean(input.value), fehler = ordnerNameFehler(name, folders, selfId);
+    if (fehler) { msg.textContent = fehler; return; }
     ok.disabled = true;
     try { await onOk(name); } catch (e) { msg.textContent = "Hat nicht geklappt: " + fehlerText(e); ok.disabled = false; }
   };
@@ -516,9 +531,7 @@ function renderListe(items, folders, id) {
   filters.set(filterName, f);
   const basis = auswahl ? da : drin; // beim Auswählen alle Teile zeigen
   const gefiltert = basis.filter(t => (!f.gruppe || (t.gruppe || "Sonstiges") === f.gruppe) && (!f.farbe || t.farben?.includes(f.farbe)));
-  const editor = el("div", {}); editor.hidden = true;
-
-  let aktionen = null, fertigKnopf = null;
+  let aktionen = null, fertigKnopf = null, ordnerUnten = null;
   if (ordner && auswahl) {
     const fertig = fertigKnopf = el("button", { type: "button", class: "btn primary" }, `Fertig (${anzahl(auswahl.size)})`);
     fertig.onclick = async () => {
@@ -533,17 +546,25 @@ function renderListe(items, folders, id) {
       el("div", { class: "actions" }, el("button", { type: "button", class: "btn", onclick: () => { auswahl = null; neuZeichnen(); } }, "Abbrechen"), fertig));
   } else if (ordner) {
     const waehlen = el("button", { type: "button", class: "btn primary", onclick: () => { auswahl = new Set(drin.map(t => t.nr)); neuZeichnen(); } }, "Teile hinzufügen / entfernen");
-    const umbenennen = el("button", { type: "button", class: "btn" }, "Umbenennen");
-    umbenennen.onclick = () => nameEditor(editor, ordner.name, folders, async name => {
-      await setFolders(folders.map(x => x.id === id ? { ...x, name } : x)); ordnerMelden(); toast("Umbenannt"); neuZeichnen();
-    }, id);
+    // Name direkt als Feld (seit 0.40, Durchsicht 28.11.2026: wie bei Reise und Umzugskiste, vorher „Umbenennen“ → Feld → „Speichern“).
+    // Gespeichert beim Verlassen des Felds; steht mit „Ordner löschen“ unten, oben bleibt nur „Teile hinzufügen / entfernen“.
+    const name = el("input", { type: "text", class: "feld-eingabe", maxLength: 30, value: ordner.name, autocomplete: "off", enterKeyHint: "done", "aria-label": "Name des Ordners" });
+    name.onkeydown = e => { if (e.key === "Enter") name.blur(); };
+    name.onchange = async () => {
+      const neu = clean(name.value), fehler = ordnerNameFehler(neu, folders, id);
+      if (fehler) { toast(fehler); name.value = ordner.name; return; }
+      if (neu === ordner.name) return;
+      try { await setFolders(folders.map(x => x.id === id ? { ...x, name: neu } : x)); ordnerMelden(); toast("Umbenannt"); neuZeichnen(); }
+      catch (e) { name.value = ordner.name; fehlerToast("Speichern hat nicht geklappt", e); }
+    };
     const loeschen = el("button", { type: "button", class: "btn" }, "Ordner löschen");
     loeschen.onclick = async () => {
       const teile = drin.length === 1 ? "Das 1 Teil darin wird NICHT gelöscht, es bleibt" : `Die ${anzahl(drin.length)} darin werden NICHT gelöscht, sie bleiben`;
       if (!confirm(`Ordner „${ordner.name}“ löschen?\n\n${teile} in „${HAUPT}“.`)) return;
       try { await deleteFolder(id); ordnerMelden(); toast("Ordner gelöscht"); back(); } catch (e) { fehlerToast("Löschen hat nicht geklappt", e); }
     };
-    aktionen = el("div", { class: "actions wrap" }, waehlen, umbenennen, loeschen);
+    aktionen = el("div", { class: "actions wrap" }, waehlen);
+    ordnerUnten = el("div", { class: "panel ordner-unten" }, field("Name des Ordners", null, name), el("div", { class: "actions" }, loeschen));
   }
   const leer = basis.length ? (gefiltert.length ? null : "Mit diesem Filter gibt es hier nichts.")
     : ordner ? "Noch keine Teile in diesem Ordner. Tippe auf „Teile hinzufügen / entfernen“."
@@ -626,9 +647,10 @@ function renderListe(items, folders, id) {
       fertigMit(`${n(nrs)} im Papierkorb`);
     } };
     // Verkaufen für mehrere auf einmal (seit 0.26), z. B. beim Ausmisten. Teile, die schon dabei sind, behalten ihren Stand.
+    // Seit 0.40 wie beim einzelnen Teil (0.39): Nur der Stand wechselt, Preis, Plattform und Daten bleiben gespeichert, darum ohne Rückfragen.
     const verkaufen = { text: "💰 Verkaufen", los: async nrs => {
       const neu = nrs.filter(nr => !alleTeile.get(nr)?.verkauf);
-      await updateItems(neu.map(nr => ({ nr, ...KEIN_VERKAUF, verkauf: ZUM_VERKAUF })));
+      await updateItems(neu.map(nr => ({ nr, verkauf: ZUM_VERKAUF })));
       fertigMit(neu.length ? `${n(neu)} in „${VERKAUF_NAME}“` : "Die ausgewählten Teile sind schon beim Verkaufen");
     } };
     const verkaufAktionen = id === L_VERKAUF ? [
@@ -650,26 +672,28 @@ function renderListe(items, folders, id) {
         leiste.extra.hidden = false;
       } },
       { text: "✅ Verkauft", los: async nrs => {
+        // Die eine Rückfrage bleibt: Mehrere Teile auf einmal verschwinden aus dem Kleiderschrank (zurück geht es unter „✅ Verkauft“)
         if (!confirm(`${n(nrs)} als verkauft eintragen?\n\nDanach ${nrs.length === 1 ? "ist es" : "sind sie"} nicht mehr im Kleiderschrank, nur noch unter „${VERKAUFT_NAME}“. Als Betrag gilt der eingetragene Preis (falls vorhanden), ändern kannst du ihn beim Teil.`)) return;
         const jetzt = new Date().toISOString();
         // Noch nicht eingestellt → „Privat“ (seit 0.39, wie beim einzelnen Teil), sonst die Plattform, auf der es steht
         await updateItems(nrs.map(nr => { const t = alleTeile.get(nr);
-          return { nr, verkauf: VERKAUFT, verkauftAm: jetzt, erloes: t?.preis ?? null, plattform: t?.verkauf === EINGESTELLT ? plattformVon(t) : PRIVAT }; }));
+          return { nr, verkauf: VERKAUFT, verkauftAm: jetzt, erloes: t?.erloes ?? t?.preis ?? null, plattform: t?.verkauf === EINGESTELLT ? plattformVon(t) : PRIVAT }; }));
         fertigMit(`${n(nrs)} verkauft 🎉`);
       } },
-      { text: "Doch behalten", los: async nrs => {
-        // Rückfrage, wenn dabei Preis oder Datum verloren gehen (Durchsicht vor dem Hochladen, 18.11.2026)
-        const bei = nrs.filter(nr => alleTeile.get(nr)?.verkauf === EINGESTELLT || alleTeile.get(nr)?.preis != null).length;
-        if (bei && !confirm(`${n(nrs)} doch behalten?\n\nBei ${bei === 1 ? "1 Teil gehen" : bei + " Teilen gehen"} der Preis und das Datum verloren. Nimm ${bei === 1 ? "es" : "sie"} auch auf der Plattform heraus.`)) return;
-        await updateItems(nrs.map(nr => ({ nr, ...KEIN_VERKAUF })));
-        fertigMit(`${n(nrs)} ${nrs.length === 1 ? "kommt" : "kommen"} wieder in Vorschläge`);
+      { text: "👗 Behalten", los: async nrs => {
+        // Was schon eingestellt war, mit Nummer und Plattform nennen („Nimm Nr. 004 auch bei Kleinanzeigen heraus“)
+        const bei = nrs.filter(nr => alleTeile.get(nr)?.verkauf === EINGESTELLT), wo = [...new Set(bei.map(nr => plattformVon(alleTeile.get(nr))))];
+        await updateItems(nrs.map(nr => ({ nr, verkauf: null })));
+        fertigMit(`${n(nrs)} ${nrs.length === 1 ? "kommt" : "kommen"} wieder in Vorschläge` +
+          (bei.length ? `. Nimm ${bei.map(nr => `Nr. ${nrText(nr)}`).join(", ")} auch ${wo.length === 1 ? `bei ${wo[0]}` : "auf der Plattform"} heraus.` : ""));
       } },
       loeschen]
     : id === L_VERKAUFT ? [
       { text: "Doch nicht verkauft", los: async nrs => {
-        if (!confirm(`${n(nrs)} doch nicht verkauft?\n\n${nrs.length === 1 ? "Es kommt" : "Sie kommen"} zurück in den Kleiderschrank (unter „${VERKAUF_NAME}“). Verkaufsdatum und Betrag werden gelöscht.`)) return;
+        // Zurück zu „📦 Eingestellt“ wie beim einzelnen Teil: alter Tag des Einstellens, ohne Plattform bzw. „Privat“ erst einmal Vinted
         const jetzt = new Date().toISOString();
-        await updateItems(nrs.map(nr => ({ nr, verkauf: EINGESTELLT, verkauftAm: null, erloes: null, eingestelltAm: alleTeile.get(nr)?.eingestelltAm || jetzt })));
+        await updateItems(nrs.map(nr => { const t = alleTeile.get(nr);
+          return { nr, verkauf: EINGESTELLT, eingestelltAm: t?.eingestelltAm || jetzt, plattform: t?.plattform && t.plattform !== PRIVAT ? t.plattform : PLATTFORMEN[0] }; }));
         fertigMit(`${n(nrs)} wieder im Kleiderschrank (in „${VERKAUF_NAME}“)`);
       } },
       loeschen]
@@ -716,11 +740,12 @@ function renderListe(items, folders, id) {
     imAussortiert && !mehrfach ? umschalter : null, imAussortiert && unter ? el("p", { class: "hint aussortiert-unter" }, unter) : null,
     // Seit 0.32: von „✅ Verkauft“ zur Übersicht mit Erlös, Plattformen und Monaten
     id === L_VERKAUFT && !mehrfach && drin.length ? el("div", { class: "actions" }, el("button", { type: "button", class: "btn", onclick: () => go({ v: "verkaeufe" }) }, "💶 Zur Verkaufs-Übersicht")) : null,
-    langeHinweis, aktionen, editor,
+    langeHinweis, aktionen,
     basis.length ? suche : null,
     basis.length ? filterChips(basis, f, nf => { filters.set(filterName, nf); neuZeichnen(); }) : null,
     grid, keinTreffer,
     leer ? el("p", { class: "hint" }, leer) : null,
+    mehrfach || auswahl ? null : ordnerUnten,
     leiste?.el);
 }
 
@@ -759,7 +784,7 @@ function renderTeil(items, folders, s, foto) {
       try {
         await updateItem(nr, { nichtAnziehen: sel.length > 0 });
         // Beim Verkaufen kommt es so oder so nicht in Vorschläge (seit 0.26.1)
-        toast(t.verkauf ? (sel.length ? "Gespeichert" : `Gespeichert – kommt erst nach „Doch behalten“ wieder in Vorschläge`)
+        toast(t.verkauf ? (sel.length ? "Gespeichert" : `Gespeichert – kommt erst mit „👗 Behalten“ wieder in Vorschläge`)
           : sel.length ? "Kommt nicht mehr in Vorschläge" : "Kommt wieder in Vorschläge");
       }
       catch (e) { fehlerToast("Speichern hat nicht geklappt", e); }
@@ -781,12 +806,14 @@ function renderTeil(items, folders, s, foto) {
       try { await updateItem(nr, form.get()); toast("Gespeichert"); fertig(); }
       catch (e) { speichern.disabled = false; fehlerToast("Speichern hat nicht geklappt", e); }
     };
-    inhalt.replaceChildren(...form.elements, el("div", { class: "actions" }, abbrechen, speichern));
+    // „Abbrechen | Speichern“ bleibt seit 0.40 unten am Bildschirm stehen, solange das Formular zu sehen ist
+    inhalt.replaceChildren(...form.elements, el("div", { class: "actions fest-unten" }, abbrechen, speichern));
     // 🚫 steht jetzt im Formular unter „Mehr Angaben“; ein zweiter Schalter würde das Formular verwerfen.
     // „Was passt dazu?“ und „Für Vinted“ während des Änderns ausblenden, sie würden die Ansicht wechseln.
     // Ebenso „Verkaufen“ (zeichnet die Ansicht neu, das Formular wäre weg).
     aktionen.hidden = true; nichtFeld.hidden = true; verkaufBox.hidden = true; if (passt) passt.hidden = true; if (verleihBox) verleihBox.hidden = true;
     if (klappe) klappe.open = true; // beim Verkaufen sind die Angaben eingeklappt
+    formularZeigen(inhalt);
   };
   const korb = el("button", { type: "button", class: "btn" }, t.geloescht ? "Wiederherstellen" : "In den Papierkorb");
   korb.onclick = async () => {

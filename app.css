@@ -98,6 +98,11 @@ details.klappt-auf > :not(summary){animation:klappe-auf .28s ease-out}
 .stufe[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;box-shadow:var(--schatten)}
 .stufe:active{transform:scale(.96)}
 .verkauf-stand{margin:0 0 8px;font-size:.95rem}
+/* Verleihen (seit 0.40): „✓ Zurückbekommen“ trägt heute ein, darunter klein der Weg für einen anderen Tag */
+.verleih-anders{display:block;padding:10px 0 4px;font-size:.88rem;font-weight:400}
+/* „Angaben ändern“ (seit 0.40): „Abbrechen | Speichern“ bleibt unten am Bildschirm stehen, solange das Formular zu sehen ist */
+.actions.fest-unten{position:sticky;bottom:0;z-index:5;margin:14px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:var(--card);border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
 @media (prefers-reduced-motion:reduce){.bereich-wahl::before{transition:none}.bereich-ein{animation:none}
   .umschalter .gleiter{transition:none}.toast:not([hidden]),details.klappt-auf > :not(summary),.pop,.leuchtet::after{animation:none}
   .btn:active,.chip:active,.haupt:active,.kachel:active,.teil:active,.neben button:active,.verkauf-zeile:active,.bereich-wahl button:active,.stufe:active{transform:none}

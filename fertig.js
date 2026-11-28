@@ -2,7 +2,7 @@
 // ChatGPT/Gemini merken, auf Wunsch mit einem Foto vom fertigen Look (Bild aus dem Chat oder Spiegel-Selfie).
 // Gespeichert werden nur Name, Nummern und Text; die Teile selbst bleiben im Kleiderschrank. Der Text aus dem Chat ist
 // fremder Text: nur per textContent anzeigen. Das Foto wird wie alle Fotos neu gezeichnet und bleibt auf dem Gerät.
-import { el, fill, toast, fehlerToast, clean, cleanText, mitInfo, zeigeGross, tabelle, datumText } from "./ui.js?v=21";
+import { el, fill, toast, fehlerToast, clean, cleanText, mitInfo, zeigeGross, tabelle, datumText, field } from "./ui.js?v=21";
 import { getOutfits, saveOutfit, deleteOutfit, getLookFoto, nrText } from "./speicher.js?v=12";
 import { loadImage, alsJpg } from "./ki.js?v=9";
 
@@ -109,21 +109,15 @@ export function renderFertig(box, kopf, o, items, bild, kachel, paket, zurueck, 
     lookBox.prepend(img);
   }).catch(e => console.error(e));
 
-  // Umbenennen
-  const nameBox = el("div", {});
-  const umbenennen = el("button", { type: "button", class: "btn" }, "Umbenennen");
-  // Wie beim Ordner: mit „Abbrechen“, und die Eingabetaste speichert (seit 0.25)
-  umbenennen.onclick = () => {
-    const input = el("input", { type: "text", class: "suche", maxLength: MAX_NAME, value: o.name, "aria-label": "Name des Outfits", autocomplete: "off", enterKeyHint: "done" });
-    const ok = el("button", { type: "button", class: "btn primary" }, "Speichern");
-    ok.onclick = async () => {
-      const name = clean(input.value).slice(0, MAX_NAME);
-      if (!name) { toast("Bitte einen Namen eintippen."); return; }
-      ok.disabled = true;
-      try { await saveOutfit({ ...o, name }); toast("Gespeichert"); neu(); } catch (e) { ok.disabled = false; fehlerToast("Hat nicht geklappt", e); }
-    };
-    input.onkeydown = e => { if (e.key === "Enter") ok.click(); };
-    fill(nameBox, input, el("div", { class: "actions" }, el("button", { type: "button", class: "btn", onclick: () => fill(nameBox) }, "Abbrechen"), ok)); input.focus();
+  // Name direkt als Feld (seit 0.40, Durchsicht 28.11.2026: wie bei Reise, Umzugskiste und Ordner; vorher „Umbenennen“ → Feld → „Speichern“).
+  // Gespeichert beim Verlassen des Felds oder mit der Eingabetaste.
+  const nameFeld = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, value: o.name, "aria-label": "Name des Outfits", autocomplete: "off", enterKeyHint: "done" });
+  nameFeld.onkeydown = e => { if (e.key === "Enter") nameFeld.blur(); };
+  nameFeld.onchange = async () => {
+    const name = clean(nameFeld.value).slice(0, MAX_NAME);
+    if (!name) { toast("Bitte einen Namen eintippen."); nameFeld.value = o.name; return; }
+    if (name === o.name) return;
+    try { await saveOutfit({ ...o, name }); toast("Gespeichert"); neu(); } catch (e) { nameFeld.value = o.name; fehlerToast("Hat nicht geklappt", e); }
   };
   const loeschen = el("button", { type: "button", class: "btn" }, "Outfit löschen");
   loeschen.onclick = async () => {
@@ -150,6 +144,5 @@ export function renderFertig(box, kopf, o, items, bild, kachel, paket, zurueck, 
       el("p", { class: "hint" }, `Gespeichert am ${datum(o.erstellt)} · ${HERKUNFT[o.quelle] || HERKUNFT.chat}`)),
     o.text ? el("details", { class: "panel mehr" }, el("summary", {}, "Erklärung und Tipps"), el("div", { class: "chatgpt-text" }, o.text)) : null,
     teile.length ? el("div", { class: "panel" }, el("strong", {}, "🖼 Bild vom Outfit"), paket(teile, "diesem Outfit aus meinem Kleiderschrank").el) : null,
-    nameBox,
-    el("div", { class: "actions wrap" }, umbenennen, loeschen));
+    el("div", { class: "panel" }, field("Name des Outfits", null, nameFeld), el("div", { class: "actions" }, loeschen)));
 }

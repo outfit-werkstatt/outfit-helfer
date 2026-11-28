@@ -11,13 +11,13 @@ import { allItems, getPhoto, getFolders, getStil, getCustom, getMeta, setMeta, g
 import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleichen, mitInfo, ZUSTAENDE, mobil, datumText, mitWachSperre } from "./ui.js?v=21";
 import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=22";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
-import { kleiderschrankSchritt } from "./chatgpt.js?v=25";
-import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=7";
-import { reisenPruefen } from "./koffer.js?v=9";
-import { dingPruefen } from "./haushalt.js?v=8";
-import { kistenPruefen } from "./umzug.js?v=8";
+import { kleiderschrankSchritt } from "./chatgpt.js?v=26";
+import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=8";
+import { reisenPruefen } from "./koffer.js?v=10";
+import { dingPruefen } from "./haushalt.js?v=9";
+import { kistenPruefen } from "./umzug.js?v=9";
 import { wunschPruefen } from "./wunsch.js?v=1";
-import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=2";
+import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=3";
 
 const APP = "Outfit-Helfer", FORMAT = 1, TAG = 24 * 3600 * 1000, ERINNERN_TAGE = 14, ERINNERN_NEU = 6;
 // Verkaufte Teile kommen erst nach so vielen Tagen nur noch mit kleinem Foto in die Sicherung (vorher kann noch etwas zurückkommen)
@@ -453,43 +453,60 @@ export function renderZip(box, kopf, items, letzte, stil, sonst, aktualisieren, 
   const s = zipStand(items, letzte, stil, sonst, dinge), offen = document.querySelectorAll("#pruefen .check").length;
   const stand = s.nie ? "Noch keine Sicherung gespeichert." : `Letzte Sicherung: ${s.datum} (${tageText(s.tage)}).` +
     (s.aenderungen.length ? ` Seitdem: ${s.aenderungen.join(", ")}.` : " Seitdem nichts geändert ✓");
-  const meldung = el("div", { class: "status" }), weiter = el("div", {});
+  const meldung = el("div", { class: "status" }), schritte = el("div", {}), nochmal = el("p", { class: "hint", hidden: true },
+    "Nicht in der Dateien-App gelandet (z. B. abgebrochen oder nur verschickt)? Dann tippe nochmal auf ② und wähle im Teilen-Menü „In Dateien sichern“.");
   const gesichert = async z => {
     await setMeta("letzteSicherung", { zeit: z.zeit, nrs: z.nrs, dingNrs: z.dingNrs });
     toast("Sicherung gespeichert ✓"); aktualisieren();
   };
-  const erstellenKnopf = el("button", { type: "button", class: "btn primary" }, "Sicherung erstellen");
-  erstellenKnopf.onclick = async () => {
-    erstellenKnopf.disabled = true; weiter.replaceChildren();
-    try {
-      const z = await mitWachSperre(() => erstellen(t => { meldung.textContent = t; }));
-      meldung.textContent = `Fertig: „${z.name}“ (${anzahl(z.anzahl)}${z.dingNrs.length ? `, ${dingAnzahl(z.dingNrs.length)}` : ""}, ${mb(z.blob.size)}).`;
-      // Eigener Knopf zum Weitergeben: „Teilen“ braucht auf dem iPhone ein frisches Antippen
-      const sichern = el("button", { type: "button", class: "btn primary" }, mobil() ? "In Dateien sichern …" : "Herunterladen");
-      sichern.onclick = async () => {
-        try {
-          const wie = await weitergeben(z);
-          if (!wie) return;
-          // Am PC landet die Datei sicher im Download-Ordner. Auf dem Handy meldet „Teilen“ auch Erfolg, wenn sie z. B. nur
-          // verschickt wurde – darum dort nachfragen, bevor die Erinnerung verstummt.
-          if (!mobil()) return await gesichert(z);
-          const ja = el("button", { type: "button", class: "btn primary" }, "Ja, gespeichert");
-          const nein = el("button", { type: "button", class: "btn" }, "Nein");
-          ja.onclick = () => gesichert(z).catch(e => fehlerToast("Hat nicht geklappt", e));
-          nein.onclick = () => fill(weiter, el("div", { class: "actions" }, sichern),
-            el("p", { class: "hint" }, "Dann tippe nochmal auf „In Dateien sichern …“ und wähle im Teilen-Menü „In Dateien sichern“."));
-          fill(weiter, el("p", {}, "Ist die Sicherung jetzt in der Dateien-App gespeichert?"), el("div", { class: "actions" }, nein, ja));
-        } catch (e) { fehlerToast("Hat nicht geklappt", e); console.error(e); }
-      };
-      fill(weiter, el("div", { class: "actions" }, sichern), mobil()
-        ? mitInfo(el("p", { class: "hint" }, "Im Teilen-Menü „In Dateien sichern“ wählen und einen Ort aussuchen. iCloud Drive liegt auch bei Apple."),
-            el("ul", {}, el("li", {}, el("strong", {}, "iCloud Drive:"), " bleibt erhalten, auch wenn das Handy verloren geht oder kaputtgeht. Die Datei liegt dann aber auch auf Apples Servern (in deinem iCloud-Konto)."),
-              el("li", {}, el("strong", {}, "Auf meinem iPhone:"), " bleibt nur auf dem Handy. Ist das Handy weg, ist auch die Sicherung weg.")),
-            "Die ZIP in der Dateien-App nicht antippen – sonst packt das iPhone sie aus (schadet nicht, die ZIP bleibt).")
-        : el("p", { class: "hint" }, "Die Datei landet im Download-Ordner. Am besten danach an einen sicheren zweiten Ort kopieren (z. B. USB-Stick)."));
-    } catch (e) { meldung.textContent = "❌ Sicherung hat nicht geklappt: " + fehlerText(e); console.error(e); }
-    erstellenKnopf.disabled = false;
+  // Sicherung speichern als feste Schritte (seit 0.40, Durchsicht 28.11.2026: vorher tauchten die Knöpfe nacheinander auf):
+  // ① erstellen → ② In Dateien sichern (am PC: herunterladen) → ③ nur auf dem Handy „Ja, ist in der Dateien-App“. Alle stehen von Anfang
+  // an da, der Schritt, der dran ist, ist rosé, erledigte bekommen ✓. Getrennt bleiben müssen sie trotzdem: „Teilen“ braucht auf dem
+  // iPhone ein frisches Antippen (nicht erst nach dem Packen), und ob die Datei wirklich in der Dateien-App liegt, sieht die App nicht
+  // (auch „nur verschickt“ meldet Erfolg) – darum fragt ③ nach, bevor die Erinnerung verstummt.
+  let z = null, geteilt = false, fertig = false;
+  const erstellenKnopf = el("button", { type: "button" }, "Sicherung erstellen");
+  const sichernKnopf = el("button", { type: "button" }, mobil() ? "In Dateien sichern …" : "Herunterladen");
+  const jaKnopf = el("button", { type: "button" }, "Ja, ist in der Dateien-App");
+  const zeile = (nr, knopf, erledigt, dran) => {
+    knopf.className = dran ? "btn primary" : "btn";
+    return el("div", { class: "ablauf-zeile" }, el("span", { class: erledigt ? "ablauf-nr fertig" : "ablauf-nr" }, erledigt ? "✓" : nr), knopf);
   };
+  const schritteZeichnen = () => {
+    fill(schritte, zeile("1", erstellenKnopf, !!z, !z), zeile("2", sichernKnopf, geteilt || fertig, !!z && !geteilt && !fertig),
+      mobil() ? zeile("3", jaKnopf, fertig, geteilt && !fertig) : null);
+    nochmal.hidden = !geteilt || fertig;
+  };
+  erstellenKnopf.onclick = async () => {
+    erstellenKnopf.disabled = true; z = null; geteilt = fertig = false; schritteZeichnen();
+    try {
+      z = await mitWachSperre(() => erstellen(t => { meldung.textContent = t; }));
+      meldung.textContent = `Fertig: „${z.name}“ (${anzahl(z.anzahl)}${z.dingNrs.length ? `, ${dingAnzahl(z.dingNrs.length)}` : ""}, ${mb(z.blob.size)}).`;
+      toast(mobil() ? "Jetzt „② In Dateien sichern …“" : "Jetzt „② Herunterladen“");
+    } catch (e) { meldung.textContent = "❌ Sicherung hat nicht geklappt: " + fehlerText(e); console.error(e); }
+    erstellenKnopf.disabled = false; schritteZeichnen();
+  };
+  sichernKnopf.onclick = async () => {
+    if (!z) return toast("Erst „① Sicherung erstellen“ antippen.");
+    try {
+      if (!await weitergeben(z)) return; // im Teilen-Menü abgebrochen
+      // Am PC landet die Datei sicher im Download-Ordner
+      if (!mobil()) { fertig = true; schritteZeichnen(); return await gesichert(z); }
+      geteilt = true; schritteZeichnen();
+    } catch (e) { fehlerToast("Hat nicht geklappt", e); console.error(e); }
+  };
+  jaKnopf.onclick = () => {
+    if (!geteilt) return toast(z ? "Erst „② In Dateien sichern …“ antippen." : "Erst „① Sicherung erstellen“ antippen.");
+    fertig = true; schritteZeichnen();
+    gesichert(z).catch(e => fehlerToast("Hat nicht geklappt", e));
+  };
+  schritteZeichnen();
+  const sichernHilfe = mobil()
+    ? mitInfo(el("p", { class: "hint" }, "Bei ② im Teilen-Menü „In Dateien sichern“ wählen und einen Ort aussuchen. iCloud Drive liegt auch bei Apple."),
+        el("ul", {}, el("li", {}, el("strong", {}, "iCloud Drive:"), " bleibt erhalten, auch wenn das Handy verloren geht oder kaputtgeht. Die Datei liegt dann aber auch auf Apples Servern (in deinem iCloud-Konto)."),
+          el("li", {}, el("strong", {}, "Auf meinem iPhone:"), " bleibt nur auf dem Handy. Ist das Handy weg, ist auch die Sicherung weg.")),
+        "Die ZIP in der Dateien-App nicht antippen – sonst packt das iPhone sie aus (schadet nicht, die ZIP bleibt).")
+    : el("p", { class: "hint" }, "Die Datei landet im Download-Ordner. Am besten danach an einen sicheren zweiten Ort kopieren (z. B. USB-Stick).");
   const ladenStatus = el("div", { class: "status" });
   const eingabe = el("input", { type: "file", accept: ".zip,application/zip", hidden: true });
   eingabe.onchange = async () => {
@@ -508,7 +525,7 @@ export function renderZip(box, kopf, items, letzte, stil, sonst, aktualisieren, 
         `Tipp: ${mobil() ? "In der Dateien-App" : "Im Ordner"} nach „Datum“ sortieren, nicht nach „Name“ (nach Name käme der 01.11. vor dem 25.10.).`),
       el("p", { class: "hint" }, stand),
       offen ? el("p", { class: "hint" }, `Noch ${offen} ${offen === 1 ? "Foto" : "Fotos"} auf der Startseite nicht gespeichert – die kommen nicht mit.`) : null,
-      el("div", { class: "actions" }, erstellenKnopf), meldung, weiter,
+      schritte, meldung, nochmal, sichernHilfe,
       el("p", { class: "hint" }, "Die Datei enthält deine Fotos und „Mein Stil“ – nur an Menschen weitergeben, die das sehen dürfen.")),
     // Für ChatGPT/Gemini keine ZIP: ChatGPT sieht Fotos darin nicht an. Darum hier dieselben Sammelbilder wie bei „Outfit finden“.
     el("div", { class: "panel" },

@@ -9,9 +9,9 @@ import { el, fill, toast, fehlerToast, field, choice, clean, cleanText, zeigeGro
 import { addDing, allDinge, getDingFoto, updateDing, updateDinge, purgeDinge, dingNrText } from "./speicher.js?v=12";
 import { loadImage, alsJpg } from "./ki.js?v=9";
 import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, verkaufKurz, verkaufZeichen, imVerkauf, istVerkauft, VERKAUF_STUFEN,
-  EINGESTELLT } from "./verkauf.js?v=7";
-import { renderDingText, DETAILS } from "./ding-text.js?v=3";
-import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=2";
+  EINGESTELLT } from "./verkauf.js?v=8";
+import { renderDingText, DETAILS } from "./ding-text.js?v=4";
+import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=3";
 import { gleiten, festeAnordnung } from "./bewegung.js?v=2";
 
 // Als Knöpfe nur die häufigsten, der Rest unter „Andere …“ (sonst ist jede Karte bei „Noch ergänzen“ sehr lang).
@@ -469,9 +469,11 @@ function renderDing(box, kopf, d, foto, bild, nav, neuZeichnen, entsorgen, extra
       try { await updateDing(d.nr, { ...form.get(), ergaenzen: false }); toast("Gespeichert"); fertig(); }
       catch (e) { speichern.disabled = false; fehlerToast("Speichern hat nicht geklappt", e); }
     };
-    inhalt.replaceChildren(...form.elements, msg, el("div", { class: "actions" }, el("button", { type: "button", class: "btn", onclick: fertig }, "Abbrechen"), speichern));
+    // „Abbrechen | Speichern“ bleibt seit 0.40 unten am Bildschirm stehen, und die Seite gleitet zum Anfang des Formulars (wie bei der Kleidung)
+    inhalt.replaceChildren(...form.elements, msg, el("div", { class: "actions fest-unten" }, el("button", { type: "button", class: "btn", onclick: fertig }, "Abbrechen"), speichern));
     // Während des Änderns alles ausblenden, was die Ansicht neu zeichnen würde (Verkaufen, Verliehen, Verkaufstext, Kiste)
     for (const x of [aktionen, verkauf, verliehen, text, kisteKnopf]) if (x) x.hidden = true;
+    nav.formularZeigen?.(inhalt);
   };
   const korb = el("button", { type: "button", class: "btn" }, d.geloescht ? "Wiederherstellen" : "In den Papierkorb");
   korb.onclick = async () => {
