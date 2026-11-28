@@ -11,7 +11,6 @@
 // Texte nur als Text (textContent/value), nie per innerHTML.
 import { el, fill, toast, fehlerToast, field, choice, datumText, clean } from "./ui.js?v=21";
 import { updateItem, nrText } from "./speicher.js?v=12";
-import { weichAendern } from "./bewegung.js?v=2";
 
 export const ZUM_VERKAUF = "zumVerkauf", EINGESTELLT = "eingestellt", VERKAUFT = "verkauft";
 export const VERKAUF_STUFEN = [ZUM_VERKAUF, EINGESTELLT, VERKAUFT];
@@ -20,6 +19,8 @@ export const VERKAUF_NAME = "💰 Zum Verkaufen", VERKAUFT_NAME = "✅ Verkauft"
 export const PLATTFORMEN = ["Vinted", "Kleinanzeigen", "eBay"];
 export const MAX_PLATTFORM = 30;
 export const plattformVon = t => t?.plattform || "Vinted";
+// Seit 0.39: ohne Plattform verkauft (Flohmarkt, Bekannte). Zählt nicht für die Meldegrenze der Plattformen (verkaeufe.js).
+export const PRIVAT = "Privat";
 // Ab so vielen Tagen online schlägt die App vor, den Preis zu senken (nur als Hinweis beim Öffnen, keine Mitteilung)
 export const LANGE_TAGE = 30;
 export const MAX_PREIS = 99999;
@@ -63,8 +64,8 @@ export function verkaufKurz(t) {
 export const verkaufZeichen = t => t.verkauf === ZUM_VERKAUF ? "💰" : t.verkauf === EINGESTELLT ? "📦" : t.verkauf === VERKAUFT ? "✅" : null;
 
 // Alles zurück auf „nicht verkaufen“ (die Felder bleiben im Teil, aber leer). Der Kaufpreis bleibt: Er gehört zum Teil, nicht zum Verkauf.
+// Seit 0.39 nur noch für „Auswählen“ im Kleiderschrank; die Knöpfe beim Teil lassen Preis und Plattform beim Zurückgehen stehen.
 export const KEIN_VERKAUF = { verkauf: null, preis: null, erloes: null, eingestelltAm: null, verkauftAm: null, plattform: null };
-const NICHTS = KEIN_VERKAUF;
 
 // Feld „Verkaufen“ in der Teil-Ansicht, unter „🏷 Für Vinted“ und seit 0.32 beim Ding im Haushalt. Speichert sofort.
 // nachher(teil) nach jeder Änderung (z. B. die ganze Ansicht neu zeichnen); ohne nachher zeichnet sich nur das Feld selbst neu.
@@ -73,11 +74,10 @@ export function verkaufFeld(t, nachher = null, opt = {}) {
   const speichernIn = opt.speichern || updateItem, nameVon = opt.name || (n => `Nr. ${nrText(n)}`), ding = !!opt.ding;
   // Texte, die sich zwischen Kleiderschrank und Haushalt unterscheiden
   const W = ding
-    ? { ordner: "Es kommt im Haushalt unter „💰 Zum Verkaufen“.", stand: "💰 Will ich verkaufen.", zurueck: "bleibt im Haushalt",
-        weg: "nicht mehr im Haushalt, nur noch unter „✅ Verkauft“", wieder: "ist wieder im Haushalt", zurueckOrt: "Es kommt zurück in den Haushalt" }
-    : { ordner: "Das Teil kommt in den Ordner „💰 Zum Verkaufen“ und nicht mehr in Outfit-Vorschläge.", stand: "💰 Will ich verkaufen. Kommt nicht in Vorschläge.",
-        zurueck: "kommt wieder in Vorschläge", weg: "nicht mehr im Kleiderschrank und kommt nicht mehr in Vorschläge", wieder: "ist wieder im Kleiderschrank",
-        zurueckOrt: "Das Teil kommt zurück in den Kleiderschrank" };
+    ? { ordner: "Bei 💰 und 📦 steht es im Haushalt unter „💰 Zum Verkaufen“, bei ✅ nur noch unter „✅ Verkauft“.", stand: "💰 Will ich verkaufen.",
+        zurueck: "bleibt im Haushalt", wieder: "ist wieder im Haushalt" }
+    : { ordner: "Bei 💰 und 📦 kommt das Teil in den Ordner „💰 Zum Verkaufen“ und nicht mehr in Outfit-Vorschläge, bei ✅ ist es nicht mehr im Kleiderschrank.",
+        stand: "💰 Will ich verkaufen. Kommt nicht in Vorschläge.", zurueck: "kommt wieder in Vorschläge", wieder: "ist wieder im Kleiderschrank" };
   let teil = { ...t };
   const box = el("div", { class: "verkauf-box" });
   let beschaeftigt = false, wahl = null;
@@ -95,7 +95,6 @@ export function verkaufFeld(t, nachher = null, opt = {}) {
     } catch (e) { fehlerToast("Speichern hat nicht geklappt", e); return false; }
     finally { if (neu) beschaeftigt = false; }
   }
-  const knopf = (text, onclick, haupt = false) => el("button", { type: "button", class: haupt ? "btn primary" : "btn", onclick }, text);
   // Eingabefeld für einen Preis; speichern(n) beim Verlassen des Felds oder mit der Eingabetaste
   function preisFeld(wert, beschriftung, speichern) {
     const alsText = n => n == null ? "" : Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","); // 12,5 → „12,50“
@@ -112,86 +111,79 @@ export function verkaufFeld(t, nachher = null, opt = {}) {
     };
     return el("label", { class: "preis-zeile" }, el("span", {}, beschriftung), el("span", { class: "preis-feld" }, input, el("span", {}, "€")));
   }
-  // Plattform-Knöpfe (Vinted, Kleinanzeigen, eBay, „Andere …“ zum Eintippen). gewaehlt(name) beim Antippen.
-  const plattformWahl = (aktuell, gewaehlt) => {
+  // Plattform-Knöpfe (Vinted, Kleinanzeigen, eBay, beim Verkauften auch „Privat“, dazu „Andere …“ zum Eintippen).
+  // gewaehlt(name) beim Antippen; die gewählte noch einmal antippen nimmt sie nicht weg (ohne Plattform gäbe es keinen Stand).
+  const plattformWahl = (optionen, aktuell, gewaehlt) => {
     wahl?.dispose();
-    wahl = choice({ field: "Plattform", options: PLATTFORMEN, selected: aktuell ? [aktuell] : [], beispiel: "z. B. Momox", onChange: sel => { if (sel[0]) gewaehlt(sel[0]); } });
-    return wahl.el;
+    const w = choice({ field: "Plattform", options: optionen, selected: aktuell ? [aktuell] : [], beispiel: "z. B. Momox",
+      onChange: sel => { if (sel[0]) gewaehlt(sel[0]); else if (aktuell) w.set([aktuell]); } });
+    wahl = w;
+    return w.el;
   };
   const nr = () => nameVon(teil.nr);
   // „Gekauft für“ bei Kleidung in jedem Schritt (seit 0.33.2, Durchsicht 19.11.2026: vorher erst nach dem Verkauf). Im Haushalt steht
   // es schon bei den Angaben, darum dort nur beim Verkauften.
   const gekauftFeld = () => preisFeld(teil.kaufpreis, "Gekauft für (freiwillig)", n => setzen({ kaufpreis: n }, n == null ? "Kaufpreis entfernt" : `Gespeichert: ${preisText(n)}`, false));
 
+  // Seit 0.39 (iPhone-Test 28.11.2026: Schritt für Schritt vor und zurück war verwirrend) vier feste Knöpfe für den Stand, wie die
+  // großen Knöpfe auf der Startseite. Jeder Stand ist mit einem Tippen erreichbar, auch zurück; darunter stehen nur die Angaben zum
+  // gewählten Stand. Zurück löscht nichts mehr (Preis, Plattform und Daten bleiben gespeichert, gezählt wird nur „✅ Verkauft“),
+  // darum keine Rückfragen mehr.
+  const STUFEN = [[null, ding ? "🏠" : "👗", "Behalten"], [ZUM_VERKAUF, "💰", "Will ich verkaufen"], [EINGESTELLT, "📦", "Eingestellt"], [VERKAUFT, "✅", "Verkauft"]];
+  function stufeWaehlen(ziel) {
+    const s = teil.verkauf || null;
+    if (ziel === s) return;
+    const jetzt = new Date().toISOString();
+    const herausnehmen = s === EINGESTELLT ? ` Nimm es auch bei ${plattformVon(teil)} heraus.` : "";
+    if (!ziel) return setzen({ verkauf: null }, s === VERKAUFT ? `${nr()} ${W.wieder}.` : `${nr()} ${W.zurueck}.${herausnehmen}`);
+    if (ziel === ZUM_VERKAUF) return setzen({ verkauf: ZUM_VERKAUF },
+      s === VERKAUFT ? `${nr()} ${W.wieder} (unter „${VERKAUF_NAME}“).` : `${nr()} liegt jetzt in „${VERKAUF_NAME}“.${herausnehmen}`);
+    if (ziel === EINGESTELLT) {
+      // Ohne bekannte Plattform erst einmal Vinted (wie bisher); darunter lässt sie sich mit einem Tippen ändern.
+      // Zurück vom Verkauften („Doch nicht verkauft“) bleibt der alte Tag des Einstellens.
+      const p = teil.plattform && teil.plattform !== PRIVAT ? teil.plattform : PLATTFORMEN[0];
+      return setzen({ verkauf: EINGESTELLT, plattform: p, eingestelltAm: s === VERKAUFT && teil.eingestelltAm ? teil.eingestelltAm : jetzt },
+        s === VERKAUFT ? `${nr()} ${W.wieder} (bei ${p} eingestellt).` : `Bei ${p} eingestellt – viel Erfolg beim Verkaufen!`);
+    }
+    // Verkauft: vom Eingestellten mit dessen Plattform, sonst „Privat“ (z. B. Flohmarkt); Betrag vorbelegt mit dem Preis
+    const p = s === EINGESTELLT ? plattformVon(teil) : PRIVAT;
+    return setzen({ verkauf: VERKAUFT, verkauftAm: jetzt, plattform: p, erloes: teil.erloes ?? teil.preis ?? null },
+      `${nr()} ist verkauft 🎉 Du findest es unter „${VERKAUFT_NAME}“.`);
+  }
+  const INFO = [W.ordner,
+    "Tipp an, wie weit du bist: 💰 wenn du es verkaufen willst, 📦 wenn es auf einer Plattform steht, ✅ wenn es weg ist. Du kannst jederzeit zurück, Preis und Plattform bleiben gespeichert.",
+    "„Privat“ heißt: ohne Plattform verkauft, z. B. auf dem Flohmarkt oder an Bekannte.",
+    "„Gekauft für“ zeigt dir in der Verkaufs-Übersicht, wie viel du zurückbekommen hast."];
+
   function zeichnen() {
-    const s = teil.verkauf, bei = plattformVon(teil);
+    const s = teil.verkauf || null, bei = plattformVon(teil);
     wahl?.dispose(); wahl = null;
-    if (!s) {
-      fill(box, field("Verkaufen", null,
-        el("div", {}, el("div", { class: "actions" }, knopf("💰 Will ich verkaufen", () => setzen({ ...NICHTS, verkauf: ZUM_VERKAUF }, `${nr()} liegt jetzt in „${VERKAUF_NAME}“`))),
-          ding ? null : gekauftFeld()),
-        [W.ordner, "Hast du es eingestellt (z. B. bei Vinted oder Kleinanzeigen), tippst du hier die Plattform an, und wenn es weg ist, „✅ Verkauft“. So behältst du den Überblick."]));
-      return;
-    }
-    if (s === ZUM_VERKAUF) {
-      fill(box, field("Verkaufen", W.stand,
-        el("div", {},
-          el("div", { class: "note" }, "Eingestellt? Tipp an, wo:"),
-          plattformWahl(null, p => setzen({ verkauf: EINGESTELLT, eingestelltAm: new Date().toISOString(), plattform: p }, `Bei ${p} eingestellt – viel Erfolg beim Verkaufen!`)),
-          el("div", { class: "actions wrap" }, knopf("Doch behalten", () => setzen(NICHTS, `${nr()} ${W.zurueck}`))),
-          ding ? null : gekauftFeld())));
-      return;
-    }
-    if (s === EINGESTELLT) {
-      const tage = tageSeit(teil.eingestelltAm);
-      const verkaufBox = el("div", {});
-      const verkauftKnopf = knopf("✅ Verkauft", () => {
-        // Wofür verkauft? Freiwillig, vorbelegt mit dem Preis auf der Plattform. „Speichern“ liest das Feld selbst
-        // (auf dem iPhone verlässt man das Feld beim Tippen auf den Knopf nicht immer).
-        const feld = preisFeld(teil.preis ?? null, "Verkauft für (freiwillig)", () => {});
-        const ok = knopf("Speichern", () => {
-          const n = preisLesen(feld.querySelector("input").value);
-          if (n === undefined) return toast("Bitte nur einen Betrag eintippen, z. B. 12 oder 12,50");
-          setzen({ verkauf: VERKAUFT, verkauftAm: new Date().toISOString(), erloes: n, plattform: bei }, `${nr()} ist verkauft 🎉 Du findest es unter „${VERKAUFT_NAME}“.`);
-        }, true);
-        // Frage weich auf- und zuklappen (seit 0.38)
-        weichAendern(box, () => {
-          fill(verkaufBox, el("div", { class: "verkauf-frage" }, feld,
-            el("p", { class: "note" }, `Danach ist es ${W.weg}.`),
-            el("div", { class: "actions" }, knopf("Abbrechen", () => weichAendern(box, () => { fill(verkaufBox); verkauftKnopf.hidden = false; })), ok)));
-          verkauftKnopf.hidden = true;
-        });
-      }, true);
-      const am = teil.eingestelltAm ? ` (eingestellt am ${datumText(teil.eingestelltAm)})` : "";
-      // Plattform nachträglich ändern (z. B. falsch angetippt), eingeklappt, damit es ruhig bleibt
-      const anders = el("details", { class: "plattform-anders" }, el("summary", {}, "Andere Plattform?"),
-        plattformWahl(bei, p => { if (p !== bei) setzen({ plattform: p }, `Gespeichert: bei ${p}`); }));
-      fill(box, field("Verkaufen", tage === 0 ? `📦 Heute bei ${bei} eingestellt.` : `📦 ${tage === 1 ? "Seit gestern" : `Seit ${tage} Tagen`} bei ${bei}${am}.`,
-        el("div", {},
-          langeOnline(teil) ? el("p", { class: "hint" }, `⏰ Schon über ${LANGE_TAGE} Tage online. Vielleicht den Preis bei ${bei} etwas senken?`) : null,
-          preisFeld(teil.preis, "Preis (freiwillig)", n => setzen({ preis: n }, n == null ? "Preis entfernt" : `Preis: ${preisText(n)}`, false)),
-          ding ? null : gekauftFeld(),
-          el("div", { class: "actions wrap" }, verkauftKnopf,
-            // Rückfrage, weil Preis und Datum verloren gehen (Durchsicht vor dem Hochladen, 18.11.2026)
-            knopf("Doch behalten", () => {
-              if (!confirm(`Doch behalten?\n\nDer Preis und das Datum bei ${bei} werden gelöscht${ding ? "" : ", das Teil kommt wieder in Vorschläge"}. Nimm es auch bei ${bei} heraus.`)) return;
-              setzen(NICHTS, `${nr()} ${W.zurueck}. Nimm es auch bei ${bei} heraus.`);
-            })),
-          verkaufBox, anders)));
-      return;
-    }
-    // Verkauft: Betrag und (seit 0.32) wofür gekauft, beides für die Verkaufs-Übersicht
-    fill(box, field("Verkaufen", `✅ Verkauft${teil.verkauftAm ? " am " + datumText(teil.verkauftAm) : ""} über ${bei}.`,
-      el("div", {},
+    const stufen = el("div", { class: "stufen", role: "group", "aria-label": "Wie weit ist der Verkauf?" }, ...STUFEN.map(([wert, sym, text]) => {
+      const b = el("button", { type: "button", class: "stufe", "aria-pressed": String(s === wert) }, el("span", { class: "sym", "aria-hidden": "true" }, sym), el("span", {}, text));
+      b.onclick = () => stufeWaehlen(wert);
+      return b;
+    }));
+    let stand = null, angaben;
+    if (s === ZUM_VERKAUF) { stand = W.stand; angaben = [ding ? null : gekauftFeld()]; }
+    else if (s === EINGESTELLT) {
+      const tage = tageSeit(teil.eingestelltAm), am = teil.eingestelltAm && tage > 0 ? ` (eingestellt am ${datumText(teil.eingestelltAm)})` : "";
+      stand = tage === 0 ? `📦 Heute bei ${bei} eingestellt.` : `📦 ${tage === 1 ? "Seit gestern" : `Seit ${tage} Tagen`} bei ${bei}${am}.`;
+      angaben = [
+        langeOnline(teil) ? el("p", { class: "hint" }, `⏰ Schon über ${LANGE_TAGE} Tage online. Vielleicht den Preis bei ${bei} etwas senken?`) : null,
+        el("div", { class: "note" }, "Wo eingestellt?"),
+        plattformWahl(PLATTFORMEN, bei, p => { if (p !== bei) setzen({ plattform: p }, `Gespeichert: bei ${p}`); }),
+        preisFeld(teil.preis, "Preis (freiwillig)", n => setzen({ preis: n }, n == null ? "Preis entfernt" : `Preis: ${preisText(n)}`, false)),
+        ding ? null : gekauftFeld()];
+    } else if (s === VERKAUFT) {
+      // Verkauft: wo, Betrag und (seit 0.32) wofür gekauft, alles für die Verkaufs-Übersicht
+      stand = `✅ Verkauft${teil.verkauftAm ? " am " + datumText(teil.verkauftAm) : ""}${bei === PRIVAT ? " (privat)" : ` über ${bei}`}.`;
+      angaben = [
+        el("div", { class: "note" }, "Wo verkauft?"),
+        plattformWahl([...PLATTFORMEN, PRIVAT], bei, p => { if (p !== bei) setzen({ plattform: p }, p === PRIVAT ? "Gespeichert: privat verkauft" : `Gespeichert: über ${p}`); }),
         preisFeld(teil.erloes, "Verkauft für (freiwillig)", n => setzen({ erloes: n }, n == null ? "Betrag entfernt" : `Gespeichert: ${preisText(n)}`, false)),
-        gekauftFeld(),
-        el("div", { class: "actions" }, knopf("Doch nicht verkauft", () => {
-          if (!confirm(`Doch nicht verkauft?\n\n${W.zurueckOrt} (unter „💰 Zum Verkaufen“). Verkaufsdatum und Betrag werden gelöscht.`)) return;
-          setzen({ verkauf: EINGESTELLT, verkauftAm: null, erloes: null, eingestelltAm: teil.eingestelltAm || new Date().toISOString() },
-            `${nr()} ${W.wieder} (bei ${bei} eingestellt)`);
-        }))),
-      [`Zum Beispiel, wenn der Kauf abgebrochen wurde. ${W.zurueckOrt}, unter „💰 Zum Verkaufen“.`,
-        "„Gekauft für“ zeigt dir in der Verkaufs-Übersicht, wie viel du zurückbekommen hast."]));
+        gekauftFeld()];
+    } else angaben = [ding ? null : gekauftFeld()];
+    fill(box, field("Verkaufen", null, el("div", {}, stufen, stand ? el("p", { class: "verkauf-stand" }, stand) : null, ...angaben), INFO));
   }
   zeichnen();
   return box;

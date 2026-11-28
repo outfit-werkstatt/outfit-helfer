@@ -9,7 +9,7 @@ import { el, fill, toast, fehlerToast, field, choice, clean, cleanText, zeigeGro
 import { addDing, allDinge, getDingFoto, updateDing, updateDinge, purgeDinge, dingNrText } from "./speicher.js?v=12";
 import { loadImage, alsJpg } from "./ki.js?v=9";
 import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, verkaufKurz, verkaufZeichen, imVerkauf, istVerkauft, VERKAUF_STUFEN,
-  EINGESTELLT } from "./verkauf.js?v=6";
+  EINGESTELLT } from "./verkauf.js?v=7";
 import { renderDingText, DETAILS } from "./ding-text.js?v=3";
 import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=2";
 import { gleiten, festeAnordnung } from "./bewegung.js?v=2";

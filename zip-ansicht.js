@@ -12,10 +12,10 @@ import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleic
 import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=22";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
 import { kleiderschrankSchritt } from "./chatgpt.js?v=25";
-import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=6";
+import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=7";
 import { reisenPruefen } from "./koffer.js?v=9";
-import { dingPruefen } from "./haushalt.js?v=7";
-import { kistenPruefen } from "./umzug.js?v=7";
+import { dingPruefen } from "./haushalt.js?v=8";
+import { kistenPruefen } from "./umzug.js?v=8";
 import { wunschPruefen } from "./wunsch.js?v=1";
 import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=2";
 

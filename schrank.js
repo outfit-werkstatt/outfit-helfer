@@ -5,21 +5,21 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=21";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=22";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=39";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=40";
 import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=31";
 import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=28";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=12";
 import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=25";
-import { renderVinted } from "./vinted.js?v=18";
+import { renderVinted } from "./vinted.js?v=19";
 import { GROUPS } from "./ki.js?v=9";
 import { renderKoffer } from "./koffer.js?v=9";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=7";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=7";
-import { renderKisten, kistenLaden } from "./umzug.js?v=7";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=8";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=8";
+import { renderKisten, kistenLaden } from "./umzug.js?v=8";
 import { renderWunsch, wunschLaden } from "./wunsch.js?v=1";
-import { renderSchonDa } from "./schonda.js?v=4";
+import { renderSchonDa } from "./schonda.js?v=5";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText, KEIN_VERKAUF,
-  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon } from "./verkauf.js?v=6";
+  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=7";
 import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=2";
 import { tourEinrichten } from "./tour.js?v=1";
 import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei } from "./bewegung.js?v=2";
@@ -652,7 +652,9 @@ function renderListe(items, folders, id) {
       { text: "✅ Verkauft", los: async nrs => {
         if (!confirm(`${n(nrs)} als verkauft eintragen?\n\nDanach ${nrs.length === 1 ? "ist es" : "sind sie"} nicht mehr im Kleiderschrank, nur noch unter „${VERKAUFT_NAME}“. Als Betrag gilt der eingetragene Preis (falls vorhanden), ändern kannst du ihn beim Teil.`)) return;
         const jetzt = new Date().toISOString();
-        await updateItems(nrs.map(nr => ({ nr, verkauf: VERKAUFT, verkauftAm: jetzt, erloes: alleTeile.get(nr)?.preis ?? null, plattform: plattformVon(alleTeile.get(nr)) })));
+        // Noch nicht eingestellt → „Privat“ (seit 0.39, wie beim einzelnen Teil), sonst die Plattform, auf der es steht
+        await updateItems(nrs.map(nr => { const t = alleTeile.get(nr);
+          return { nr, verkauf: VERKAUFT, verkauftAm: jetzt, erloes: t?.preis ?? null, plattform: t?.verkauf === EINGESTELLT ? plattformVon(t) : PRIVAT }; }));
         fertigMit(`${n(nrs)} verkauft 🎉`);
       } },
       { text: "Doch behalten", los: async nrs => {

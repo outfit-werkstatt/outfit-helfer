@@ -6,8 +6,8 @@
 // Texte nur per textContent/DOM (Namen und Plattformen können eingetippt sein).
 import { el, fill, field, choice, mitInfo, beschreibung, datumText } from "./ui.js?v=21";
 import { nrText } from "./speicher.js?v=12";
-import { istVerkauft, imVerkauf, plattformVon, preisText, EINGESTELLT } from "./verkauf.js?v=6";
-import { dingTitel } from "./haushalt.js?v=7";
+import { istVerkauft, imVerkauf, plattformVon, preisText, EINGESTELLT, PRIVAT } from "./verkauf.js?v=7";
+import { dingTitel } from "./haushalt.js?v=8";
 
 const MELDE_ANZAHL = 30, MELDE_BETRAG = 2000, WARN_ANZAHL = 25, WARN_BETRAG = 1600;
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -69,7 +69,8 @@ export function renderVerkaeufe(box, kopf, items, dinge, bild, oeffnen, neuZeich
       el("span", {}, p), el("span", {}, sachen(l.length)), el("span", {}, preisText(summe(l)) || "–"))))) : null;
   let melde = null;
   if (jahrWahl === diesesJahr) {
-    const nah = plattformen.filter(([, l]) => l.length >= WARN_ANZAHL || summe(l) >= WARN_BETRAG);
+    // „Privat“ (seit 0.39, ohne Plattform verkauft) meldet niemand, darum ohne Hinweis
+    const nah = plattformen.filter(([p, l]) => p !== PRIVAT && (l.length >= WARN_ANZAHL || summe(l) >= WARN_BETRAG));
     if (nah.length) melde = el("div", { class: "panel hinweis" },
       mitInfo(el("strong", {}, "ℹ️ Meldegrenze für Verkaufsplattformen"),
         `Ab ${MELDE_ANZAHL} Verkäufen oder ab ${MELDE_BETRAG.toLocaleString("de-DE")} € in einem Kalenderjahr auf einer Plattform meldet diese Plattform deine Verkäufe ans Bundeszentralamt für Steuern.`,
