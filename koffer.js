@@ -10,7 +10,7 @@ import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, 
 import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=27";
 import { miniKachel } from "./passt.js?v=33";
 import { stilAktuell } from "./stil.js?v=23";
-import { todoTeil, planTeil, todosPruefen, planPruefen, zielPruefen } from "./reiseplan.js?v=1";
+import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen } from "./reiseplan.js?v=2";
 
 const WASCHEN = "Ich kann waschen", HAND = "Nur Handgepäck";
 let popNr = null; // Nummer des gerade abgehakten Teils (ploppt beim nächsten Zeichnen kurz auf, seit 0.37)
@@ -31,7 +31,7 @@ function extrasAnpassen(liste, vorher, nachher) {
 }
 const leer = () => ({ eingaben: { tage: null, temperatur: null, wetter: [], anlaesse: [], waschen: false, handgepaeck: false },
   nrs: null, gepackt: [], tage: null, luecken: [], tipps: [], extras: null, quelle: null, gepacktFuer: null,
-  todos: [], plan: [], ziel: null }); // seit 0.41: To-dos, Reiseplan und Reiseziel (reiseplan.js)
+  todos: [], orte: [], ziel: null }); // seit 0.41 To-dos und Reiseziel, seit 0.43 „Orte & Ideen“ statt Tagesplan (reiseplan.js)
 let reisen = null;           // [{ id, name, erstellt, geaendert, ...wie leer() }] aus meta „reisen“, beim ersten Öffnen geladen
 let aendern = false;         // „✏️ Teile ändern“ ist an (pro Sitzung)
 let reiseOffen = false, tageOffen = false, chatOffen = false;
@@ -39,7 +39,7 @@ const neueId = () => "r" + Date.now().toString(36) + Math.random().toString(36).
 const ID = /^r[a-z0-9]{1,40}$/;
 // Eine Reise ohne Namen, ohne Angaben und ohne Packliste (z. B. „＋ Neue Reise“ angetippt und gleich wieder zurück) zählt nicht
 const leerReise = r => !r.name && r.nrs === null && !r.extras && !r.eingaben.tage && !r.eingaben.temperatur && !r.eingaben.wetter.length && !r.eingaben.anlaesse.length &&
-  !r.todos?.length && !r.plan?.length && !r.ziel;
+  !r.todos?.length && !r.orte?.length && !r.ziel;
 
 /* ---------- Speichern und Laden ---------- */
 const zahlen = (v, max) => Array.isArray(v) ? [...new Set(v.filter(n => Number.isInteger(n) && n > 0 && n <= 999999))].slice(0, max) : [];
@@ -64,7 +64,8 @@ function pruefen(o) {
         selbst: x.selbst === true, eigen: x.eigen === true }; });
   k.quelle = o.quelle === "chat" ? "chat" : o.quelle === "app" ? "app" : null;
   k.gepacktFuer = typeof o.gepacktFuer === "string" ? o.gepacktFuer.slice(0, 1000) : null;
-  k.todos = todosPruefen(o.todos); k.plan = planPruefen(o.plan); k.ziel = zielPruefen(o.ziel);
+  // Der Tagesplan aus 0.41 wird zu Orten (nichts geht verloren)
+  k.todos = todosPruefen(o.todos); k.orte = ortePruefen(Array.isArray(o.orte) ? o.orte : orteAusPlan(o.plan)); k.ziel = zielPruefen(o.ziel);
   return k;
 }
 const zeit = v => typeof v === "string" && v.length < 40 && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
@@ -164,8 +165,13 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     autocomplete: "off", enterKeyHint: "done", "aria-label": "Name der Reise" });
   name.onkeydown = ev => { if (ev.key === "Enter") name.blur(); };
   name.onchange = () => { koffer.name = clean(name.value).slice(0, MAX_NAME) || null; speichern(koffer); neuZeichnen(); };
+  const ziel = el("input", { type: "text", class: "feld-eingabe", maxLength: 60, value: koffer.ziel || "", placeholder: "z. B. Rom", autocomplete: "off", enterKeyHint: "done", "aria-label": "Reiseziel" });
+  ziel.onkeydown = ev => { if (ev.key === "Enter") ziel.blur(); };
+  ziel.onchange = () => { koffer.ziel = zielPruefen(ziel.value); speichern(koffer); neuZeichnen(); };
   const reiseInhalt = [
     field("Name der Reise", "freiwillig", name),
+    // Reiseziel (seit 0.43 hier statt im Reiseplan): hilft bei „📍 Suchen“ und kommt in die Frage nach Tipps
+    field("Wohin?", "freiwillig, z. B. Rom", ziel),
     field("Wie viele Tage?", null, einer(KOFFER_TAGE.map(String), e.tage ? String(e.tage) : null, x => aenderung({ tage: x ? Number(x) : null }))),
     field("Temperatur", "ungefähr, am Reiseziel", einer(Object.keys(TEMPERATUREN), e.temperatur, x => aenderung({ temperatur: x }))),
     field("Wetter", "Mehrere möglich.", choice({ options: WETTER, selected: e.wetter, max: 0, onChange: sel => aenderung({ wetter: sel }) }).el),
@@ -185,7 +191,8 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     reise.open = reiseOffen; reise.ontoggle = () => { reiseOffen = reise.open; };
   } else reise = el("div", { class: "panel", "data-anker": "reise", "data-anker-ruhig": "" }, el("strong", {}, "Deine Reise"), ...reiseInhalt);
   // Seit 0.41: To-dos und Reiseplan (reiseplan.js), in beiden Ansichten (vor und nach dem Packen)
-  const hilfe = { speichern, neuZeichnen }, todoEl = todoTeil(koffer, hilfe), planEl = planTeil(koffer, hilfe);
+  const entsorgen = f => { const alt = box.dispose; box.dispose = () => { alt?.(); f(); }; };
+  const hilfe = { speichern, neuZeichnen, entsorgen }, todoEl = todoTeil(koffer, hilfe), planEl = orteTeil(koffer, hilfe);
 
   // --- Mit ChatGPT oder Gemini ---
   // id: Jede Reise hat ihre eigene Chat-Antwort; name kommt mit in die Anfrage („Reise: Kreta Sommer 2026“)
@@ -213,7 +220,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     const neu = neueReise();
     if (!neu) return;
     const kopie = JSON.parse(JSON.stringify({ eingaben: e, nrs: koffer.nrs, tage: koffer.tage, luecken: koffer.luecken, tipps: koffer.tipps, quelle: koffer.quelle, gepacktFuer: koffer.gepacktFuer,
-      plan: koffer.plan, ziel: koffer.ziel, todos: koffer.todos.map(x => ({ ...x, erledigt: false })) }));
+      ziel: koffer.ziel, orte: koffer.orte.map(x => ({ ...x, erledigt: false })), todos: koffer.todos.map(x => ({ ...x, erledigt: false })) }));
     Object.assign(neu, kopie, { name: koffer.name ? `${koffer.name} (Kopie)`.slice(0, MAX_NAME) : null, gepackt: [],
       extras: koffer.extras ? koffer.extras.map(x => ({ text: x.text, gepackt: false, menge: x.menge ?? null, selbst: !!x.selbst, eigen: !!x.eigen })) : null });
     speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du unter „Deine Reise“.");

@@ -111,12 +111,18 @@ details.klappt-auf > :not(summary){animation:klappe-auf .28s ease-out}
 .zieh-kreis.zieht{transition:background .2s,color .2s}
 .zieh-zeichen{font-size:1.2rem;line-height:1;font-weight:700}
 .zieh-kreis.genug{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-/* Reise (seit 0.41): To-dos und Reiseplan (reiseplan.js) */
-.todo-gruppe,.plan-tag{margin-top:14px}
-.todo-gruppe .extra-neu,.plan-tag .extra-neu{margin-top:6px}
-.plan-punkt > span{flex:1;padding:8px 0;overflow-wrap:anywhere}
-.karte-link{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--chip);text-decoration:none;font-size:1.05rem}
-.plan-tag-weg{margin-left:auto;font-size:.82rem;font-weight:400}
+/* Reise (seit 0.41): To-dos, seit 0.43 „Orte & Ideen“ (reiseplan.js) */
+.todo-gruppe{margin-top:14px}
+.todo-gruppe .extra-neu{margin-top:6px}
+.ort-zeile{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);min-height:52px}
+.ort-zeile label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer;padding:8px 0}
+.ort-zeile input{width:22px;height:22px;accent-color:var(--accent);flex-shrink:0}
+.ort-text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.ort-name{font-weight:600}
+.ort-notiz,.ort-link{font-size:.82rem;color:var(--muted)}
+.ort-zeile.erledigt .ort-name{color:var(--muted);text-decoration:line-through}
+a.ort-oeffnen{flex:0 0 auto;width:auto;text-decoration:none;white-space:nowrap}
+.ort-neu .field:first-of-type{border-top:0}
 /* Verleihen (seit 0.40): „✓ Zurückbekommen“ trägt heute ein, darunter klein der Weg für einen anderen Tag */
 .verleih-anders{display:block;padding:10px 0 4px;font-size:.88rem;font-weight:400}
 /* „Angaben ändern“ (seit 0.40): „Abbrechen | Speichern“ bleibt unten am Bildschirm stehen, solange das Formular zu sehen ist */

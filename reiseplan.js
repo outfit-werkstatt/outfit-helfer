@@ -1,16 +1,21 @@
 // Zur Reise gehört mehr als der Koffer (seit 0.41, Wunsch aus dem iPhone-Test):
 // - „✅ Zu erledigen“: To-dos vor der Reise und unterwegs, zum Abhaken (todos = [{ text, erledigt, wann: "vorher" | "unterwegs" }]).
-// - „🗺 Reiseplan“: pro Tag Orte und Programmpunkte (plan = [{ titel, punkte: [text] }], ziel = Reiseziel als Text). Den Plan tippt sie
-//   selbst ein oder fügt eine Antwort aus ChatGPT/Gemini ein; die App ordnet die Zeilen den Tagen zu („Tag 1: …“). Eine Karte in der App
-//   gibt es nicht (dafür bräuchte es einen fremden Kartendienst, der beim Öffnen alle Orte mitbekäme). Stattdessen öffnet 📍 die
-//   Karten-App des iPhones mit genau diesem Ort, erst wenn sie es antippt.
+// - „📍 Orte & Ideen“ (seit 0.43, iPhone-Test: statt eines Tagesplans eine Merkliste für die Recherche): Restaurants, Sehenswürdigkeiten,
+//   Stadtteile, Läden … mit Notiz und Link (Apple Karten, Google Maps oder eine Webseite), zum Abhaken „war ich“.
+//   orte = [{ name, art, notiz, link, erledigt }], ziel = Reiseziel als Text (steht bei „Deine Reise“, hilft beim Suchen in Karten).
+//   Eine Karte in der App gibt es nicht (dafür bräuchte es einen fremden Dienst, der beim Öffnen alle Orte mitbekäme). „Öffnen“ und
+//   „📍 In Karten suchen“ öffnen den Link bzw. die Karten-App erst, wenn sie es antippt.
+//   Links nur mit https:// oder http:// (linkPruefen): Getarnte Links wie „javascript:“ werden abgelehnt.
 // Alles gehört zur Reise (meta „reisen“, in der Sicherung, beim Laden geprüft: reisenPruefen in koffer.js).
 // Texte nur per textContent/value, nie per innerHTML (alles ist eingetippt oder eingefügt).
-import { el, fill, toast, field, clean, mitInfo } from "./ui.js?v=22";
+import { el, fill, toast, field, clean, choice, mitInfo } from "./ui.js?v=22";
 import { kopieren, vonHand } from "./chatgpt.js?v=27";
 
-export const MAX_TODOS = 40, MAX_TODO_TEXT = 80, MAX_PLAN_TAGE = 30, MAX_PUNKTE = 20, MAX_PUNKT_TEXT = 120, MAX_TITEL = 60, MAX_ZIEL = 60, MAX_EINFUEGEN = 20000;
+export const MAX_TODOS = 40, MAX_TODO_TEXT = 80, MAX_ORTE = 80, MAX_NAME = 80, MAX_NOTIZ = 160, MAX_LINK = 600, MAX_ZIEL = 60, MAX_EINFUEGEN = 20000;
 const WANN = [["vorher", "Vor der Reise", "z. B. Reisepass prüfen"], ["unterwegs", "Unterwegs", "z. B. Postkarten schreiben"]];
+// Arten der Orte, in dieser Reihenfolge in der Liste. Eigene Arten tippt sie unter „Andere …“ ein (eigener Knopf „Ort-Art“).
+export const ORT_ARTEN = ["🍝 Restaurant", "☕ Café / Bar", "🏛 Sehenswürdigkeit", "🏘 Stadtteil", "🎯 Aktivität", "🛍 Laden"];
+const SONST = "Sonstiges";
 
 /* ---------- Prüfen (beim Laden aus dem Speicher und aus einer Sicherung) ---------- */
 const text = (v, max) => typeof v === "string" ? clean(v).slice(0, max).trim() || null : null;
@@ -18,43 +23,54 @@ export function todosPruefen(v) {
   return (Array.isArray(v) ? v : []).map(x => ({ text: text(x?.text, MAX_TODO_TEXT), erledigt: x?.erledigt === true, wann: x?.wann === "unterwegs" ? "unterwegs" : "vorher" }))
     .filter(x => x.text).slice(0, MAX_TODOS);
 }
-export function planPruefen(v) {
-  return (Array.isArray(v) ? v : []).slice(0, MAX_PLAN_TAGE)
-    .map(t => ({ titel: text(t?.titel, MAX_TITEL), punkte: (Array.isArray(t?.punkte) ? t.punkte : []).map(p => text(p, MAX_PUNKT_TEXT)).filter(Boolean).slice(0, MAX_PUNKTE) }))
-    .filter(t => t.titel);
+// Nur echte Webadressen (https/http), sonst null
+export function linkPruefen(v) {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!s || s.length > MAX_LINK) return null;
+  try { const u = new URL(s); return u.protocol === "https:" || u.protocol === "http:" ? u.href : null; } catch { return null; }
+}
+export function ortePruefen(v) {
+  return (Array.isArray(v) ? v : []).map(o => ({ name: text(o?.name, MAX_NAME), art: text(o?.art, 30), notiz: text(o?.notiz, MAX_NOTIZ), link: linkPruefen(o?.link), erledigt: o?.erledigt === true }))
+    .filter(o => o.name).slice(0, MAX_ORTE);
 }
 export const zielPruefen = v => text(v, MAX_ZIEL);
+// Der Tagesplan aus 0.41 (plan = [{ titel, punkte }]) wird zu Orten (Art „Sonstiges“, der Tag als Notiz), damit nichts verloren geht
+export function orteAusPlan(plan) {
+  if (!Array.isArray(plan)) return [];
+  return plan.flatMap(t => (Array.isArray(t?.punkte) ? t.punkte : []).map(p => ({ name: p, art: SONST, notiz: typeof t?.titel === "string" ? t.titel : null })));
+}
 
-/* ---------- Plan aus einer Chat-Antwort lesen ----------
-   Ein neuer Tag beginnt bei Zeilen wie „Tag 1“, „**Tag 2: Altstadt**“, „### Day 3“, „Montag:“. Alle anderen Zeilen sind Programmpunkte
-   (ohne Aufzählungszeichen und Markdown). Einleitung vor dem ersten Tag fällt weg, wenn es Tage gibt; ohne Tage wird alles ein Tag „Plan“. */
-const TAG_KOPF = /^(tag|day)\s*\d{1,2}\b|^(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/i;
-const ohneZeichen = z => z.replace(/[*_#>`|]/g, " ").replace(/^[\s\-–•·●▪︎◦]+/u, "").replace(/^\d{1,2}[.)]\s+/, "").replace(/\s+/g, " ").trim();
-export function planLesen(eingabe) {
-  const tage = [], vorher = [];
-  let aktuell = null;
+/* ---------- Text aus Apple Karten, Google Maps oder dem Chat lesen ---------- */
+const LINK = /https?:\/\/[^\s<>"'„“]+/i;
+// „M&M's World\nLeicester Square 1, London\nhttps://maps.apple.com/…“ → { name, notiz, link }
+export function ortAusText(s) {
+  const roh = String(s || "").slice(0, 2000), m = roh.match(LINK);
+  const zeilen = roh.replace(LINK, " ").split(/\r?\n/).map(z => clean(z).trim()).filter(Boolean);
+  return { name: zeilen[0]?.slice(0, MAX_NAME) || null, notiz: zeilen[1]?.slice(0, MAX_NOTIZ) || null, link: m ? linkPruefen(m[0].replace(/[).,;]+$/, "")) : null };
+}
+// Überschriften aus dem Chat („Restaurants:“, „### Cafés & Bars“, „**Läden**“) → Art
+const ART_WOERTER = [[/restaurant|essen|food|lokal/i, 0], [/caf[eé]|bar|kneipe|drinks?/i, 1], [/sehensw|museum|kultur|attraktion/i, 2], [/stadtteil|viertel|gegend|bezirk/i, 3], [/aktivit|erleben|unternehm|ausflug/i, 4], [/laden|läden|shop|einkauf|shopping/i, 5]];
+const artVonKopf = z => { for (const [re, i] of ART_WOERTER) if (re.test(z)) return ORT_ARTEN[i]; return null; };
+const ohneZeichen = z => z.replace(/[*_#>`|]/g, " ").replace(/^[\s\-–•·●▪︎◦]+/u, "").replace(/^\d{1,2}[.)]\s+/, "").replace(/\s+/g, " ").trim().replace(/^[^\p{L}\p{N}]+/u, "");
+export function ideenLesen(eingabe) {
+  const orte = [];
+  let art = SONST;
   for (const roh of String(eingabe || "").slice(0, MAX_EINFUEGEN).split(/\r?\n/)) {
-    const z = ohneZeichen(roh).replace(/^[^\p{L}\p{N}]+/u, ""); // auch Emojis vorn („📍 Kolosseum“, „🗓 Tag 1“)
+    const z = ohneZeichen(roh);
     if (!z) continue;
-    // Rückfragen und kurze Schlusssätze des Chats („Möchtest du noch …?“, „Viel Spaß!“) sind keine Programmpunkte
-    if (/\?$/.test(z) || (/!$/.test(z) && z.split(" ").length <= 4)) continue;
-    if (TAG_KOPF.test(z)) {
-      if (tage.length >= MAX_PLAN_TAGE) break;
-      aktuell = { titel: z.replace(/[:\s]+$/, "").slice(0, MAX_TITEL), punkte: [] };
-      tage.push(aktuell);
-    } else if (aktuell) { if (aktuell.punkte.length < MAX_PUNKTE) aktuell.punkte.push(z.slice(0, MAX_PUNKT_TEXT)); }
-    else if (vorher.length < MAX_PUNKTE) vorher.push(z.slice(0, MAX_PUNKT_TEXT));
+    // Überschrift: Markdown-Kopf, fett oder kurz mit Doppelpunkt am Ende, und ein bekanntes Wort darin
+    const istKopf = /^\s*(#{1,6}\s|\*\*)/.test(roh) || (/:\s*\**\s*$/.test(roh) && z.split(" ").length <= 5);
+    if (istKopf) { const a = artVonKopf(z); if (a) { art = a; continue; } if (/:$/.test(z)) continue; }
+    if (/\?$/.test(z) || (/!$/.test(z) && z.split(" ").length <= 4)) continue; // Rückfragen, „Viel Spaß!“
+    const [name, ...rest] = z.split(/\s[–—-]\s|:\s/);
+    if (!name || name.length > MAX_NAME) continue; // lange Sätze sind keine Orte
+    if (orte.length >= MAX_ORTE) break;
+    orte.push({ name: name.trim(), art, notiz: rest.join(" – ").trim().slice(0, MAX_NOTIZ) || null, link: null, erledigt: false });
   }
-  return tage.length ? tage : vorher.length ? [{ titel: "Plan", punkte: vorher }] : [];
+  return orte;
 }
-// Was aus einem Programmpunkt in die Kartensuche kommt: ohne Uhrzeit vorn und ohne Erklärung hinten
-// („10:00 Kolosseum – Tickets vorher buchen“ → „Kolosseum“)
-export function ortAus(punkt) {
-  let o = String(punkt).replace(/^(ca\.?\s*|ab\s+|gegen\s+)?\d{1,2}([:.]\d{2})?\s*(uhr|h)?\s*([-–]\s*\d{1,2}([:.]\d{2})?\s*(uhr|h)?)?\s*[:\-–]?\s*/i, "")
-    .replace(/^(morgens|vormittags|mittags|nachmittags|abends|nachts|früh|danach|anschließend|später)\s*[:\-–]?\s*/i, ""); // „Abends: Trastevere“
-  o = o.split(/\s[–—-]\s|[(:]/)[0].trim();
-  return o || String(punkt).trim();
-}
+const domain = link => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 /* ---------- „✅ Zu erledigen“ ---------- */
 // r = die Reise, speichern(r, merken), neuZeichnen()
@@ -89,77 +105,96 @@ export function todoTeil(r, { speichern, neuZeichnen }) {
     ...WANN.map(gruppe));
 }
 
-/* ---------- „🗺 Reiseplan“ ---------- */
-// r = die Reise (Name und Tage kommen mit in die Frage an den Chat), speichern(r, merken), neuZeichnen()
-export function planTeil(r, { speichern, neuZeichnen }) {
-  const kopierBox = el("div", {}), einfuegenBox = el("div", {});
-  // Reiseziel: kommt in die Frage an den Chat und hinter jeden Ort bei 📍 (damit „Kolosseum“ in Rom gesucht wird)
-  const ziel = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_ZIEL, value: r.ziel || "", placeholder: "z. B. Rom", autocomplete: "off", enterKeyHint: "done", "aria-label": "Reiseziel" });
-  ziel.onkeydown = ev => { if (ev.key === "Enter") ziel.blur(); };
-  ziel.onchange = () => { r.ziel = zielPruefen(ziel.value); speichern(r); neuZeichnen(); };
-  const karte = punkt => el("a", { class: "karte-link", href: "https://maps.apple.com/?q=" + encodeURIComponent(ortAus(punkt) + (r.ziel ? ", " + r.ziel : "")),
-    target: "_blank", rel: "noopener noreferrer", title: "In Karten öffnen", "aria-label": `${ortAus(punkt)} in Karten öffnen` }, "📍");
+/* ---------- „📍 Orte & Ideen“ ---------- */
+let orteOffen = false, neuArt = ORT_ARTEN[0];
+// r = die Reise (Name, Ziel und Tage kommen mit in die Frage an den Chat), speichern(r, merken), neuZeichnen(); entsorgen(f) beim Neuzeichnen
+export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
+  const kopierBox = el("div", {});
+  const suchLink = o => "https://maps.apple.com/?q=" + encodeURIComponent(o.name + (r.ziel ? ", " + r.ziel : ""));
 
-  const tag = (t, i) => {
-    const zeilen = t.punkte.map((p, j) => {
-      const weg = el("button", { type: "button", class: "link", "aria-label": `„${p}“ entfernen` }, "✕");
-      weg.onclick = () => { t.punkte = t.punkte.filter((_, k) => k !== j); speichern(r); neuZeichnen(); };
-      return el("div", { class: "extra-zeile plan-punkt" }, karte(p), el("span", {}, p), weg);
-    });
-    const eingabe = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_PUNKT_TEXT, placeholder: "z. B. 10:00 Kolosseum", autocomplete: "off", enterKeyHint: "done", "aria-label": `${t.titel}: Ort oder Programmpunkt` });
-    const knopf = el("button", { type: "button", class: "btn" }, "Hinzufügen");
-    knopf.onclick = () => {
-      const p = clean(eingabe.value).slice(0, MAX_PUNKT_TEXT);
-      if (!p) return toast("Bitte einen Ort oder Programmpunkt eintippen.");
-      if (t.punkte.length >= MAX_PUNKTE) return toast(`Höchstens ${MAX_PUNKTE} Einträge pro Tag.`);
-      t.punkte = [...t.punkte, p]; speichern(r); neuZeichnen();
-    };
-    eingabe.onkeydown = ev => { if (ev.key === "Enter") knopf.click(); };
-    const tagWeg = el("button", { type: "button", class: "link plan-tag-weg" }, "Tag löschen");
-    tagWeg.onclick = () => {
-      if (t.punkte.length && !confirm(`„${t.titel}“ mit ${t.punkte.length} ${t.punkte.length === 1 ? "Eintrag" : "Einträgen"} löschen?`)) return;
-      r.plan = r.plan.filter((_, k) => k !== i); speichern(r); neuZeichnen();
-    };
-    return el("div", { class: "plan-tag" }, el("div", { class: "koffer-gruppe-kopf" }, t.titel, tagWeg),
-      t.punkte.length ? el("div", { class: "extra-liste" }, ...zeilen) : null, el("div", { class: "extra-neu" }, eingabe, knopf));
+  // --- Neuer Eintrag: Name, Art, Notiz, Link. Text aus Apple Karten („Teilen“ → „Kopieren“) darf in Name oder Link eingefügt werden:
+  // Die App nimmt den Link heraus und die erste Zeile als Namen.
+  const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, placeholder: "z. B. M&M's World", autocomplete: "off", enterKeyHint: "next", "aria-label": "Name des Orts" });
+  const notiz = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NOTIZ, placeholder: "z. B. vorher reservieren", autocomplete: "off", enterKeyHint: "done", "aria-label": "Notiz" });
+  const link = el("input", { type: "url", class: "feld-eingabe", maxLength: MAX_LINK, placeholder: "Link aus Karten, Maps oder Safari", autocomplete: "off", enterKeyHint: "done", "aria-label": "Link" });
+  const art = choice({ field: "Ort-Art", options: ORT_ARTEN, selected: [neuArt], beispiel: "z. B. Strand", onChange: sel => { neuArt = sel[0] || neuArt; } });
+  entsorgen?.(() => art.dispose());
+  const einfuegen = ev => {
+    const s = ev.clipboardData?.getData("text") || "";
+    if (!LINK.test(s) && !s.includes("\n")) return; // ein einfacher Name: normal einfügen
+    ev.preventDefault();
+    const o = ortAusText(s);
+    if (o.link) link.value = o.link;
+    if (o.name && !name.value.trim()) name.value = o.name;
+    if (o.notiz && !notiz.value.trim()) notiz.value = o.notiz;
+    if (s && LINK.test(s) && !o.link) toast("Dieser Link geht nicht – nur Adressen mit https:// oder http://.");
   };
-  const neuerTag = el("button", { type: "button", class: "btn" }, "＋ Tag");
-  neuerTag.onclick = () => {
-    if (r.plan.length >= MAX_PLAN_TAGE) return toast(`Höchstens ${MAX_PLAN_TAGE} Tage.`);
-    r.plan = [...r.plan, { titel: `Tag ${r.plan.length + 1}`, punkte: [] }]; speichern(r); neuZeichnen();
+  name.onpaste = einfuegen; link.onpaste = einfuegen;
+  const hinzu = el("button", { type: "button", class: "btn primary" }, "＋ Merken");
+  hinzu.onclick = () => {
+    const n = clean(name.value).slice(0, MAX_NAME);
+    if (!n) return toast("Bitte einen Namen eintippen.");
+    const l = link.value.trim() ? linkPruefen(link.value) : null;
+    if (link.value.trim() && !l) return toast("Dieser Link geht nicht – nur Adressen mit https:// oder http://.");
+    if (r.orte.length >= MAX_ORTE) return toast(`Höchstens ${MAX_ORTE} Orte.`);
+    r.orte = [...r.orte, { name: n, art: art.get()[0] || SONST, notiz: clean(notiz.value).slice(0, MAX_NOTIZ) || null, link: l, erledigt: false }];
+    speichern(r); toast(`„${n}“ gemerkt`); neuZeichnen();
   };
+  name.onkeydown = ev => { if (ev.key === "Enter") notiz.focus(); };
+  notiz.onkeydown = link.onkeydown = ev => { if (ev.key === "Enter") hinzu.click(); };
+  const neu = el("div", { class: "panel ort-neu" }, el("strong", {}, "Neuer Ort oder neue Idee"),
+    field("Name", "oder Text aus Apple Karten einfügen", name), field("Art", null, art.el), field("Notiz", "freiwillig", notiz),
+    field("Link", "freiwillig: Apple Karten, Google Maps oder eine Webseite", link), el("div", { class: "actions" }, hinzu));
 
-  // Frage an den Chat und Antwort einfügen
+  // --- Die Liste, nach Art sortiert
+  const zeile = o => {
+    const box = el("input", { type: "checkbox", checked: o.erledigt, "aria-label": `${o.name}: war ich` });
+    box.onchange = () => { o.erledigt = box.checked; speichern(r, false); neuZeichnen(); };
+    const weg = el("button", { type: "button", class: "link", "aria-label": `„${o.name}“ entfernen` }, "✕");
+    weg.onclick = () => { r.orte = r.orte.filter(x => x !== o); speichern(r); neuZeichnen(); };
+    const oeffnen = o.link
+      ? el("a", { class: "btn klein ort-oeffnen", href: o.link, target: "_blank", rel: "noopener noreferrer" }, "Öffnen")
+      : el("a", { class: "btn klein ort-oeffnen", href: suchLink(o), target: "_blank", rel: "noopener noreferrer", title: "In Karten suchen", "aria-label": `${o.name} in Karten suchen` }, "📍 Suchen");
+    return el("div", { class: "ort-zeile" + (o.erledigt ? " erledigt" : "") },
+      el("label", {}, box, el("span", { class: "ort-text" }, el("span", { class: "ort-name" }, o.name),
+        o.notiz ? el("span", { class: "ort-notiz" }, o.notiz) : null, o.link ? el("span", { class: "ort-link" }, "🔗 " + domain(o.link)) : null)),
+      oeffnen, weg);
+  };
+  const arten = [...new Set([...ORT_ARTEN, ...r.orte.map(o => o.art || SONST)])];
+  const gruppen = arten.map(a => { const hier = r.orte.filter(o => (o.art || SONST) === a); return hier.length ? el("div", { class: "todo-gruppe" },
+    el("div", { class: "koffer-gruppe-kopf" }, a, el("span", { class: "klappe-zahl" }, `${hier.filter(o => o.erledigt).length} von ${hier.length}`)), el("div", {}, ...hier.map(zeile))) : null; });
+
+  // --- Tipps vom Chat: Frage kopieren, Antwort einfügen → nach Art sortiert dazu
   const frage = el("button", { type: "button", class: "btn" }, "📋 Frage für den Chat kopieren");
   frage.onclick = async () => {
-    const t = `Mach mir bitte einen Tagesplan für meine Reise${r.name ? ` „${r.name}“` : ""}${r.ziel ? ` nach ${r.ziel}` : ""}${r.eingaben.tage ? ` (${r.eingaben.tage} ${r.eingaben.tage === 1 ? "Tag" : "Tage"})` : ""}.\n` +
-      "Schreib jeden Tag als eigene Zeile, die mit „Tag 1:“, „Tag 2:“ usw. anfängt. Darunter pro Zeile genau einen Ort oder Programmpunkt, gern mit Uhrzeit vorn, z. B. „10:00 Kolosseum“. " +
-      "Keine Tabellen und keine Links. Eine kurze Erklärung zu einem Ort kannst du nach einem Gedankenstrich dazuschreiben.";
+    const t = `Ich plane meine Reise${r.name ? ` „${r.name}“` : ""}${r.ziel ? ` nach ${r.ziel}` : ""}${r.eingaben.tage ? ` (${r.eingaben.tage} ${r.eingaben.tage === 1 ? "Tag" : "Tage"})` : ""}. Gib mir bitte Tipps, ` +
+      "sortiert unter den Überschriften „Restaurants:“, „Cafés & Bars:“, „Sehenswürdigkeiten:“, „Stadtteile:“, „Aktivitäten:“ und „Läden:“.\n" +
+      "Pro Zeile genau ein Ort: zuerst der Name, dann nach einem Gedankenstrich ein kurzer Satz, warum er sich lohnt. Keine Tabellen und keine Links.";
     if (await kopieren(t)) { fill(kopierBox); toast("Kopiert – im Chat einfügen, dann die Antwort hier unten einfügen"); } else vonHand(kopierBox, t);
   };
-  const antwort = el("textarea", { class: "notiz", rows: 3, maxLength: MAX_EINFUEGEN, placeholder: "Antwort aus dem Chat oder eigenen Plan hier einfügen", "aria-label": "Plan einfügen" });
-  const uebernehmen = el("button", { type: "button", class: "btn primary" }, "🗺 Als Reiseplan übernehmen");
+  const antwort = el("textarea", { class: "notiz", rows: 3, maxLength: MAX_EINFUEGEN, placeholder: "Antwort aus dem Chat hier einfügen", "aria-label": "Tipps vom Chat einfügen" });
+  const uebernehmen = el("button", { type: "button", class: "btn" }, "📍 Als Orte übernehmen");
   uebernehmen.onclick = () => {
-    const tage = planLesen(antwort.value);
-    if (!tage.length) return toast("Da steht noch nichts drin.");
-    if (r.plan.some(t => t.punkte.length) && !confirm("Deinen bisherigen Reiseplan ersetzen?")) return;
-    r.plan = tage; speichern(r);
-    toast(`${tage.length} ${tage.length === 1 ? "Tag" : "Tage"} übernommen`); neuZeichnen();
+    const da = new Set(r.orte.map(o => o.name.toLowerCase()));
+    const neue = ideenLesen(antwort.value).filter(o => !da.has(o.name.toLowerCase()));
+    if (!neue.length) return toast(antwort.value.trim() ? "Darin habe ich keine neuen Orte gefunden." : "Da steht noch nichts drin.");
+    const platz = MAX_ORTE - r.orte.length;
+    r.orte = [...r.orte, ...neue.slice(0, platz)]; speichern(r);
+    toast(`${Math.min(neue.length, platz)} ${Math.min(neue.length, platz) === 1 ? "Ort" : "Orte"} dazu`); neuZeichnen();
   };
-  fill(einfuegenBox, field("Plan einfügen", "Die App erkennt Zeilen wie „Tag 1:“ und ordnet alles darunter diesem Tag zu.", antwort), el("div", { class: "actions" }, uebernehmen));
 
-  const d = el("details", { class: "klappe", "data-anker": "plan", "data-anker-ruhig": "" },
-    el("summary", {}, el("span", {}, "🗺 Reiseplan"), r.plan.length ? el("span", { class: "klappe-zahl" }, `${r.plan.length} ${r.plan.length === 1 ? "Tag" : "Tage"}`) : null),
+  const d = el("details", { class: "klappe", "data-anker": "orte", "data-anker-ruhig": "" },
+    el("summary", {}, el("span", {}, "📍 Orte & Ideen"), r.orte.length ? el("span", { class: "klappe-zahl" }, String(r.orte.length)) : null),
     el("div", { class: "panel" },
-      mitInfo(el("p", { class: "hint" }, "Wohin du an welchem Tag willst. 📍 öffnet den Ort in der Karten-App."),
-        "Tippst du 📍 an, öffnet sich die Karten-App deines iPhones mit diesem Ort. Erst dann geht der Name des Orts (und das Reiseziel) an Apple Karten.",
-        "Fragst du den Chat nach einem Plan, geht deine Frage an OpenAI bzw. Google, so wie bei den Outfits."),
-      field("Reiseziel", "freiwillig, z. B. eine Stadt", ziel),
-      ...r.plan.map(tag),
-      el("div", { class: "actions wrap" }, neuerTag)),
-    el("div", { class: "panel" }, el("strong", {}, "Plan vom Chat"),
-      el("div", { class: "actions" }, frage), kopierBox, einfuegenBox));
-  d.open = planOffen; d.ontoggle = () => { planOffen = d.open; };
+      mitInfo(el("p", { class: "hint" }, "Was du bei der Recherche findest: Restaurants, Sehenswürdigkeiten, Stadtteile, Läden …"),
+        "In Apple Karten bei einem Ort „Teilen“ → „Kopieren“ und hier bei Name oder Link einfügen: Die App nimmt Name und Link heraus. Google Maps gibt meist nur den Link, den Namen tippst du dazu.",
+        "„Öffnen“ öffnet deinen Link (Karten-App, Google Maps oder Safari). Ohne Link sucht „📍 Suchen“ den Namen in Apple Karten, zusammen mit dem Reiseziel. Erst beim Antippen geht der Name an Apple bzw. die Seite.",
+        "Unterwegs hakst du ab, wo du schon warst."),
+      r.orte.length ? null : el("p", { class: "hint" }, "Noch nichts gemerkt."),
+      ...gruppen),
+    neu,
+    el("div", { class: "panel" }, mitInfo(el("strong", {}, "Tipps vom Chat"), "Deine Frage geht an OpenAI bzw. Google, so wie bei den Outfits. Orte, die schon auf der Liste stehen, kommen nicht doppelt."),
+      el("div", { class: "actions" }, frage), kopierBox, field("Antwort einfügen", "Die App sortiert die Orte nach den Überschriften.", antwort), el("div", { class: "actions" }, uebernehmen)));
+  d.open = orteOffen; d.ontoggle = () => { orteOffen = d.open; };
   return d;
 }
-let planOffen = false;
