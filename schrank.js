@@ -5,23 +5,23 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=23";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=45";
-import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=33";
-import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=30";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=46";
+import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=34";
+import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=31";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
 import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=27";
 import { renderVinted } from "./vinted.js?v=21";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=13";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=11";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=11";
-import { renderKisten, kistenLaden } from "./umzug.js?v=11";
+import { renderKoffer } from "./koffer.js?v=14";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=12";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=12";
+import { renderKisten, kistenLaden } from "./umzug.js?v=12";
 import { renderWunsch, wunschLaden } from "./wunsch.js?v=2";
 import { renderSchonDa } from "./schonda.js?v=7";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,
   ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=9";
 import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=5";
-import { tourEinrichten } from "./tour.js?v=3";
+import { tourEinrichten, willkommenSichtbar } from "./tour.js?v=4";
 import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei, ziehenEinrichten } from "./bewegung.js?v=4";
 
 // Feste Ordner: „Mein Kleiderschrank“ (alle) und „Ziehe ich nicht an“ (füllt sich von selbst, erscheint nur, wenn es solche Teile gibt).
@@ -293,7 +293,9 @@ function outfitKachel(outfits, items, looks) {
     return t && !t.geloescht && t.verkauf !== "verkauft" ? t.vorschau : null;
   }).filter(Boolean);
   return el("button", { type: "button", class: "kachel", onclick: () => go({ v: "fertig" }) },
-    el("span", { class: bilder.length === 1 ? "mosaik eins" : "mosaik" }, ...bilder.map(b => el("img", { src: url(b), alt: "", loading: "lazy" }))),
+    // Ohne Bild ein ⭐ statt einer leeren Fläche (seit 0.45, Nutzertest 09.12.2026)
+    bilder.length ? el("span", { class: bilder.length === 1 ? "mosaik eins" : "mosaik" }, ...bilder.map(b => el("img", { src: url(b), alt: "", loading: "lazy" })))
+      : el("span", { class: "mosaik leer", "aria-hidden": "true" }, "⭐"),
     el("span", { class: "name" }, "⭐ Fertige Outfits"),
     el("span", { class: "anzahl" }, outfits.length === 1 ? "1 Outfit" : `${outfits.length} Outfits`));
 }
@@ -329,7 +331,9 @@ const nebenKachel = (name, stand, onclick, faellig = false) => el("button", { ty
 function renderStart(items, folders, stil, letzte, sonst, naechste, outfits, dinge, looks) {
   const da = sichtbar(items).sort((a, b) => b.nr - a.nr), korb = items.filter(t => t.geloescht).length;
   // Oben nur, wenn etwas zu tun ist: Sicherung fällig oder (leerer Kleiderschrank) „Sicherung laden?“
-  fill($("startHinweis"), zipHinweis(items, letzte, stil, sonst, () => go({ v: "sicherung" }), dinge));
+  // Höchstens ein Kasten auf einmal (seit 0.45): Solange der Willkommens-Kasten da ist, kein Sicherungs-Hinweis; „Sicherung laden?“
+  // bei leerer App steht im Willkommens-Kasten
+  fill($("startHinweis"), willkommenSichtbar() ? null : zipHinweis(items, letzte, stil, sonst, () => go({ v: "sicherung" }), dinge, false));
   // „Outfit finden“ braucht gespeicherte Kleidung; vorher nur ein freundlicher Hinweis statt einer leeren Seite
   const outfitKnopf = $("outfitKnopf");
   outfitKnopf.classList.toggle("leer", !da.length);
@@ -721,7 +725,7 @@ function renderListe(items, folders, id) {
     ].filter(Boolean));
   }
   // Beim Tippen in die Suche nur Kacheln ein- und ausblenden (neu zeichnen würde die Tastatur schließen)
-  const suche = el("input", { type: "search", class: "suche", value: f.suche, placeholder: "Suchen: Nr. oder Wort, z. B. 012 oder Jeans", "aria-label": "Suchen", autocomplete: "off", enterKeyHint: "search" });
+  const suche = el("input", { type: "search", class: "suche", value: f.suche, placeholder: "Suchen, z. B. 012 oder Jeans", "aria-label": "Suchen", autocomplete: "off", enterKeyHint: "search" });
   const keinTreffer = el("p", { class: "hint" }, "Nichts gefunden.");
   const suchen = () => {
     f.suche = suche.value;
@@ -759,7 +763,7 @@ function renderTeil(items, folders, s, foto) {
   const zeile = (k, v) => v ? [el("dt", {}, k), el("dd", {}, v)] : [];
   const angaben = el("dl", { class: "angaben" },
     ...zeile("Art", t.gruppe ? `${t.gruppe} › ${t.art}` : t.art), ...zeile("Farbe", (t.farben || []).join(" / ")),
-    ...zeile("Muster", t.muster), ...zeile("Material", t.material || "noch nicht gewählt"),
+    ...zeile("Muster", t.muster), ...zeile("Material", t.material), // ohne Material keine Zeile (seit 0.45, Nutzertest: „noch nicht gewählt“ stand fast überall)
     ...zeile("Kragen", t.kragen), ...zeile("Ärmel", t.aermel), ...zeile("Hosenschnitt", t.schnitt),
     ...zeile("Weite", t.weite), ...zeile("Länge", t.laenge), ...zeile("Bund", t.bund),
     ...zeile("Stil", t.stil?.join(", ")), ...zeile("Saison", t.saison?.join(", ")), ...zeile("Notiz", t.notiz),
@@ -922,7 +926,9 @@ export async function initSchrank() {
     await neuZeichnen();
   });
   // Rundtour (seit 0.36): Knopf „?“ und beim ersten Öffnen einmal fragen
-  tourEinrichten({ bereich: () => bereich, zeigeBereich: b => zeigeBereich(b, false), aufStart: () => current.v === "start" });
+  tourEinrichten({ bereich: () => bereich, zeigeBereich: b => zeigeBereich(b, false), aufStart: () => current.v === "start",
+    leer: async () => !(await allItems()).length && !(await allDinge()).length, sicherungLaden: () => go({ v: "sicherung" }),
+    neuZeichnen: () => current.v === "start" ? neuZeichnen() : null });
   const wieder = await sitzungLaden().catch(e => { console.error(e); return null; });
   sitzungEinrichten();
   const neuGestartet = !history.state?.v;

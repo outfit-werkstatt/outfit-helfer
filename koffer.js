@@ -8,7 +8,7 @@ import { el, fill, toast, fehlerToast, field, choice, clean, mitInfo, info, besc
 import { getMeta, setMeta, nrText } from "./speicher.js?v=12";
 import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, kofferMenge, platzVon, KOFFER_ANLAESSE, KOFFER_TAGE, KOFFER_PLATZ_NAME, TEMPERATUREN, WETTER } from "./regeln.js?v=24";
 import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=27";
-import { miniKachel } from "./passt.js?v=33";
+import { miniKachel } from "./passt.js?v=34";
 import { stilAktuell } from "./stil.js?v=23";
 import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen } from "./reiseplan.js?v=2";
 
@@ -365,6 +365,10 @@ function renderUebersicht(box, kopf, items, bild, nav) {
         // Temperatur, der Stand in einer eigenen Zeile. Alles andere steht in der Reise selbst.
         el("span", { class: "anzahl" }, kurzText(r.eingaben) || "Noch keine Angaben"),
         el("span", { class: "anzahl reise-stand" }, stand),
+        // Seit 0.45 (Nutzertest 09.12.2026): auch offene To-dos und gemerkte Orte
+        (() => { const offen = (r.todos || []).filter(x => !x.erledigt).length, orte = (r.orte || []).length;
+          const z = [offen && `${offen} ${offen === 1 ? "To-do" : "To-dos"} offen`, orte && `${orte} ${orte === 1 ? "Ort" : "Orte"} gemerkt`].filter(Boolean).join(" · ");
+          return z ? el("span", { class: "anzahl reise-stand" }, z) : null; })(),
         el("span", { class: "outfit-mini" }, ...teile.slice(1, 7).map(t => el("img", { src: bild(t.vorschau), alt: `Nr. ${nrText(t.nr)}`, loading: "lazy" })))));
   };
   fill(box, kopf("🧳 Reisen", "Tippe eine Reise an: Koffer packen, To-dos und Orte, die du dir merkst."), el("div", { class: "actions" }, neu),

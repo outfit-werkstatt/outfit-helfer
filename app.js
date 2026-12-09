@@ -4,16 +4,18 @@
 // ?v= bei jeder Änderung von ki.js/speicher.js/ui.js hochzählen – in ALLEN Dateien gleich (und in index.html den von app.js/app.css),
 // sonst nimmt das Handy die alte Datei aus seinem Zwischenspeicher
 import { loadAI, recognize, loadImage, alsJpg, AERMEL_FEST } from "./ki.js?v=9";
-import { addItem, allItems, askPersist, nrText, getFolders, entwurfSpeichern, entwurfAendern, entwurfLoeschen, entwurfIds, entwurfLaden } from "./speicher.js?v=12";
+import { addItem, allItems, askPersist, nrText, getFolders, getStil, entwurfSpeichern, entwurfAendern, entwurfLoeschen, entwurfIds, entwurfLaden } from "./speicher.js?v=12";
 import { $, el, fill, toast, fehlerToast, fehlerText, choice, field, angabenFelder, angabenVon, beschreibung, customReady, zeigeGross, infoKnoepfeVerbinden, mobil, laeuftLange, saisonVorschlag } from "./ui.js?v=22";
-import { refresh, initSchrank, zeigeBereich } from "./schrank.js?v=62";
+import { refresh, initSchrank, zeigeBereich } from "./schrank.js?v=63";
 import { kiStartRegistrieren, kiMelden } from "./ki-start.js?v=2";
 import { bewegungEinrichten } from "./bewegung.js?v=4";
+import { zeichenEinsetzen } from "./zeichen.js?v=1";
 
 // Nicht in fremde Seiten einbetten lassen (frame-ancestors geht per Meta-Tag nicht)
 if (window.top !== window.self) { document.body.textContent = ""; throw new Error("eingebettet"); }
 // Drück-Effekt, weiches Aufklappen, Pop beim Antippen (seit 0.37, bewegung.js)
 bewegungEinrichten();
+zeichenEinsetzen(); // einheitliche Symbole auf den großen Knöpfen (seit 0.45)
 
 /* ---------- Fortschritt „Fotos erkannt: 3 von 10“ und „Alle speichern“ ---------- */
 let total = 0, finished = 0;
@@ -29,6 +31,8 @@ function updateProgress() {
   if (total && finished >= total && !open) total = finished = 0;
   wachPruefen(); warteBox();
   $("fortschritt").hidden = !total;
+  // Alles erkannt: Der Kasten klebt nicht mehr oben (Nutzertest 09.12.2026: er verdeckte Foto und Titel der Karte darunter)
+  $("fortschritt").classList.toggle("fertig", !!total && finished >= total);
   $("fortschrittHinweis").hidden = total < 2;
   if (!total) return;
   $("fortschrittBar").style.width = (100 * finished / total).toFixed(0) + "%";
@@ -131,9 +135,12 @@ async function addPhoto(e, card) {
     const vorschauUrl = URL.createObjectURL(vorschau);
     const doppelt = e.doppeltOk ? null : await findeDoppelt(r.vektor, hash);
 
+    // Mit „Kombinationen für: Herren“ (Mein Stil) heißt eine erkannte „Bluse“ gleich „Hemd“ (Nutzertest 09.12.2026: gestreiftes Herrenhemd als Bluse)
+    const herren = (await getStil().catch(() => null))?.mode === "Herren";
+    const artName = l => herren && l === "Bluse" ? "Hemd" : l;
     const top = (list, n) => list.slice(0, n).map(c => c.label);
     const vorschlag = {
-      art: { options: top(r.art, 3), selected: [r.art[0].label] },
+      art: { options: [...new Set(top(r.art, 3).map(artName))], selected: [artName(r.art[0].label)] },
       // Farbe: bis zu 2; die zweite nur vorwählen, wenn die KI sie für ähnlich wahrscheinlich hält (wie in der Testseite)
       farbe: { options: top(r.farbe, 5), selected: [r.farbe[0].label, ...r.farbe.slice(1, 2).filter(c => c.score >= 0.2).map(c => c.label)] },
       muster: { options: r.muster.map(c => c.label), selected: [r.muster[0].label] },
@@ -175,11 +182,14 @@ async function addPhoto(e, card) {
 
     let speichert = false;
     const save = el("button", { type: "button", class: "btn primary" }, "Speichern");
+    // Zweiter Knopf oben neben dem Foto (seit 0.45, Nutzertest 09.12.2026: eine Karte ist 1,5 Bildschirme lang, „Speichern“ stand nur unten)
+    const saveOben = el("button", { type: "button", class: "btn primary klein speichern-oben" }, "✓ Speichern");
+    saveOben.onclick = () => save.click();
     const drop = el("button", { type: "button", class: "btn" }, "Verwerfen");
     function update() {
       const { art, farben } = form.get();
       titel.textContent = art ? `${art}${farben.length ? ", " + farben.join(" / ").toLowerCase() : ""}` : "Bitte Art wählen";
-      save.disabled = !art || speichert;
+      save.disabled = saveOben.disabled = !art || speichert;
       updateProgress();
     }
     // „Vielleicht doppelt“: Hinweis mit dem Foto des anderen Teils. „Alle speichern“ lässt die Karte aus,
@@ -260,7 +270,7 @@ async function addPhoto(e, card) {
     const lupe = el("button", { type: "button", class: "lupe", "aria-label": "Foto groß anzeigen" }, el("img", { src: vorschauUrl, alt: "" }), el("span", {}, "🔍"));
     lupe.onclick = () => { const u = URL.createObjectURL(foto); zeigeGross(u, "", () => URL.revokeObjectURL(u)); };
     fill(card,
-      el("div", { class: "top" }, lupe, titel),
+      el("div", { class: "top" }, lupe, titel, saveOben),
       doppeltPlatz,
       ...form.elements,
       ordnerBox,

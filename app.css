@@ -93,11 +93,12 @@ details.klappt-auf > :not(summary){animation:klappe-auf .28s ease-out}
 @keyframes leuchten{0%{opacity:.3}35%{opacity:.22}100%{opacity:0}}
 /* Verkaufen (seit 0.39, iPhone-Test 28.11.2026): vier feste Knöpfe für den Stand wie die großen Knöpfe auf der Startseite,
    der gewählte rosé; darunter der Stand als Satz und nur die Angaben zum gewählten Knopf */
-.stufen{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px;margin:4px 0 10px}
-.stufe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;padding:10px 8px;border:1.5px solid transparent;
-  border-radius:18px;background:var(--chip);color:var(--ink);font:inherit;font-size:.92rem;font-weight:600;line-height:1.2;text-align:center;cursor:pointer;
+/* Seit 0.45 (Nutzertest 09.12.2026: die vier großen Knöpfe nahmen viel Platz) in einer Reihe und kleiner */
+.stufen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:6px;margin:4px 0 10px}
+.stufe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:8px 4px;border:1.5px solid transparent;
+  border-radius:16px;background:var(--chip);color:var(--ink);font:inherit;font-size:.74rem;font-weight:600;line-height:1.15;text-align:center;cursor:pointer;overflow-wrap:anywhere;
   transition:background .25s,color .25s,border-color .25s,transform .12s ease}
-.stufe .sym{font-size:1.35rem;line-height:1;font-weight:400}
+.stufe .sym{font-size:1.1rem;line-height:1;font-weight:400}
 .stufe[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;box-shadow:var(--schatten)}
 .stufe:active{transform:scale(.96)}
 .verkauf-stand{margin:0 0 8px;font-size:.95rem}
@@ -228,6 +229,7 @@ label.upload input{display:none}
 .link::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:44px;transform:translateY(-50%)}
 
 /* Fortschritt beim Hinzufügen: bleibt beim Scrollen durch die Karten oben (unter der Uhrzeit) stehen */
+#fortschritt.fertig{position:static}
 #fortschritt{position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:40;padding:10px 14px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 #fortschrittHinweis{margin:-6px 0 16px}
 /* Wartende Fotos: ein Kästchen mit Anzahl und Balken statt vieler leerer Karten */
@@ -238,6 +240,16 @@ label.upload input{display:none}
 /* Prüfen-Karte */
 .check{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:var(--gap);box-shadow:var(--schatten)}
 .check .top{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.check .top .titel{flex:1;min-width:0}
+/* Einheitliche Strich-Symbole auf den großen Knöpfen (seit 0.45, zeichen.js) */
+.haupt .sym .zeichen{width:1.75rem;height:1.75rem;display:block}
+/* „⭐ Fertige Outfits“ ohne Bild (seit 0.45) */
+.mosaik.leer{display:flex;align-items:center;justify-content:center;font-size:2.2rem;opacity:.55}
+/* „Was passt dazu?“: das Teil mit kleinem Foto oben (seit 0.45) */
+.passt-teil{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.passt-teil .teil.mini{flex:0 0 96px;width:96px}
+.passt-teil .hint{margin:0}
+.speichern-oben{flex:0 0 auto;width:auto;padding-left:14px;padding-right:14px}
 .check .top img{width:96px;height:96px;object-fit:cover;border-radius:16px;background:var(--chip);flex-shrink:0;display:block}
 .lupe{position:relative;padding:0;border:0;background:none;cursor:zoom-in;flex-shrink:0;border-radius:16px}
 .lupe span{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.55);border-radius:6px;padding:0 4px;font-size:.85rem}

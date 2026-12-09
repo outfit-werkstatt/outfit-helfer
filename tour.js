@@ -40,20 +40,31 @@ const STATIONEN = [
 
 let aktiv = null; // { schritt, start, ende() }
 
-// app = { bereich() (jetziger Bereich), zeigeBereich(b) (Promise), aufStart() (ist die Startseite zu sehen?) }
-export function tourEinrichten(app) {
+// Beim ersten Öffnen ein Willkommens-Kasten (seit 0.45, Nutzertest 09.12.2026: vorher standen Tour-Angebot, „Sicherung laden?“ und die
+// Erinnerung gleichzeitig untereinander vor den großen Knöpfen). Solange er da ist, zeigt die Startseite keinen weiteren Kasten
+// (schrank.js fragt willkommenSichtbar()). Ist die App leer, bietet er auch „Sicherung laden“ an (neues Handy); löscht Safari die Daten,
+// ist auch die Merk-Angabe weg, und der Kasten kommt mit diesem Knopf wieder.
+export const willkommenSichtbar = () => !schonAngeboten();
+// app = { bereich() (jetziger Bereich), zeigeBereich(b) (Promise), aufStart() (ist die Startseite zu sehen?),
+//         leer() (Promise: noch nichts gespeichert?), sicherungLaden(), neuZeichnen() }
+export async function tourEinrichten(app) {
   const knopf = document.getElementById("tourKnopf");
   if (knopf) knopf.onclick = () => { if (confirm("Kurze Tour durch die App starten?\n\nSie zeigt dir in etwa einer Minute, wo was ist.")) tourStarten(app); };
   // Einmal von selbst fragen
   const angebot = document.getElementById("tourAngebot");
   if (!angebot || schonAngeboten()) return;
+  const leer = await Promise.resolve(app.leer?.()).catch(() => false);
   const los = el("button", { type: "button", class: "btn primary" }, "Tour starten"), nein = el("button", { type: "button", class: "btn" }, "Nein danke");
-  const weg = () => { merken(); angebot.hidden = true; fill(angebot); };
+  const laden = leer ? el("button", { type: "button", class: "btn" }, "📂 Sicherung laden") : null;
+  // Danach darf die Startseite wieder ihre Hinweise zeigen (z. B. „Zeit für eine Sicherung“)
+  const weg = () => { merken(); angebot.hidden = true; fill(angebot); app.neuZeichnen?.(); };
   los.onclick = () => { weg(); tourStarten(app); };
   nein.onclick = weg;
-  fill(angebot, el("strong", {}, "👋 Kurze Tour durch die App?"),
-    el("p", { class: "hint" }, "Sie zeigt dir in etwa einer Minute, wo was ist. Später startest du sie jederzeit mit dem „?“ oben rechts."),
-    el("div", { class: "actions" }, nein, los));
+  if (laden) laden.onclick = () => { weg(); app.sicherungLaden?.(); };
+  fill(angebot, el("strong", {}, "👋 Willkommen!"),
+    el("p", { class: "hint" }, "Die Tour zeigt dir in etwa einer Minute, wo was ist. Später startest du sie jederzeit mit dem „?“ oben rechts."),
+    leer ? el("p", { class: "hint" }, "Neues Handy oder App neu eingerichtet? Mit deiner Sicherung holst du alles zurück.") : null,
+    el("div", { class: "actions wrap" }, nein, los), laden ? el("div", { class: "actions" }, laden) : null);
   angebot.hidden = false;
 }
 
@@ -82,6 +93,8 @@ export async function tourStarten(app) {
     let top = r.bottom + pad + rand;                         // am liebsten darunter
     if (top + h > vh - rand) top = r.top - pad - rand - h;   // sonst darüber
     if (top < oben) top = Math.max(oben, vh - h - rand);     // sonst unten am Rand
+    // Deckt die Blase trotzdem das Erklärte zu (Nutzertest 09.12.2026: „Sicherung – wichtig!“ ganz unten), dann an den Rand, wo mehr Platz ist
+    if (top < r.bottom + pad && top + h > r.top - pad) top = r.top - pad > vh - (r.bottom + pad) ? Math.max(oben, r.top - pad - rand - h) : Math.min(vh - h - rand, r.bottom + pad + rand);
     blase.style.top = top + "px";
   }
   async function zeigen(i) {
@@ -95,7 +108,8 @@ export async function tourStarten(app) {
     zurueck.hidden = i === 0; weiter.textContent = i === STATIONEN.length - 1 ? "Fertig" : "Weiter";
     // Hervorgehobenes in die Mitte holen (ohne sanftes Scrollen: das stockt auf manchen Handys)
     if (ziel) ziel.scrollIntoView({ block: "center" });
-    requestAnimationFrame(platzieren);
+    // Noch einmal kurz danach: Lädt darüber ein Bild nach, rutscht das Erklärte noch (Nutzertest 09.12.2026)
+    requestAnimationFrame(platzieren); setTimeout(platzieren, 250); setTimeout(platzieren, 700);
     weiter.focus({ preventScroll: true });
   }
   const ende = async () => {

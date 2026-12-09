@@ -13,9 +13,9 @@ import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=23";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
 import { kleiderschrankSchritt } from "./chatgpt.js?v=27";
 import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=9";
-import { reisenPruefen } from "./koffer.js?v=13";
-import { dingPruefen } from "./haushalt.js?v=11";
-import { kistenPruefen } from "./umzug.js?v=11";
+import { reisenPruefen } from "./koffer.js?v=14";
+import { dingPruefen } from "./haushalt.js?v=12";
+import { kistenPruefen } from "./umzug.js?v=12";
 import { wunschPruefen } from "./wunsch.js?v=2";
 import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=5";
 
@@ -91,9 +91,10 @@ const tageText = n => n === 0 ? "heute" : n === 1 ? "gestern" : `vor ${n} Tagen`
 // oder (seit 0.27, Wunsch 18.11.2026) seitdem sind schon 6 neue Teile dazugekommen – egal, wie lange die Sicherung her ist
 const faellig = s => !s.leer && (s.nie || (s.aenderungen.length > 0 && s.tage >= ERINNERN_TAGE) || s.neu >= ERINNERN_NEU);
 // Startseite oben, nur wenn etwas zu tun ist: Sicherung fällig, oder leerer Kleiderschrank („Sicherung laden?“). Sonst null.
-export function zipHinweis(items, letzte, stil, sonst, oeffnen, dinge = []) {
+// leerZeigen = false (seit 0.45): „Sicherung laden?“ bei leerer App bietet dann der Willkommens-Kasten an (tour.js)
+export function zipHinweis(items, letzte, stil, sonst, oeffnen, dinge = [], leerZeigen = true) {
   const s = zipStand(items, letzte, stil, sonst, dinge);
-  if (s.nie && s.leer) return el("div", { class: "panel hinweis" }, el("strong", {}, "Neues Handy oder App neu eingerichtet?"),
+  if (s.nie && s.leer && leerZeigen) return el("div", { class: "panel hinweis" }, el("strong", {}, "Neues Handy oder App neu eingerichtet?"),
     el("p", {}, "Wenn du eine Sicherung hast, holst du damit deinen ganzen Kleiderschrank zurück."),
     el("button", { type: "button", class: "btn", onclick: oeffnen }, "Sicherung laden"));
   if (!faellig(s)) return null;

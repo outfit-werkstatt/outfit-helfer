@@ -126,7 +126,9 @@ export function renderPasst(box, kopf, items, folders, stil, nr, bild, oeffnen, 
       ideen.length ? el("div", { class: "panel" }, el("strong", {}, "🛍 Könnte noch fehlen"),
         el("ul", { class: "tipps" }, ...ideen.map(x => el("li", {}, el("strong", {}, x.was), ": ", x.warum)))) : null));
 
-  fill(box, kopf,
+  // Das Teil, um das es geht, mit Foto oben (seit 0.45, Nutzertest 09.12.2026: vorher stand dort nur die Nummer); antippen → Teil ansehen
+  const worum = el("div", { class: "passt-teil" }, miniKachel(anker, bild, oeffnen), el("p", { class: "hint" }, "Dazu suchst du Kombinationen. Antippen zeigt das Teil."));
+  fill(box, kopf, worum,
     anker.nichtAnziehen ? el("p", { class: "hint" }, "Dieses Teil ist als „🚫 Ziehe ich nicht an“ markiert. Es kommt sonst in keinen Vorschlag.") : null,
     anker.verkauf ? el("p", { class: "hint" }, "Dieses Teil liegt bei „💰 Zum Verkaufen“. Es kommt sonst in keinen Vorschlag, und dein Chat kennt es vielleicht nicht mehr.") : null,
     !anker.verkauf && anker.verliehen ? el("p", { class: "hint" }, `🤝 Dieses Teil ist gerade an ${anker.verliehen.an} verliehen. Die Vorschläge zeigen, was passt, wenn es wieder da ist.`) : null,

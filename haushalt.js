@@ -12,6 +12,7 @@ import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, ver
   EINGESTELLT } from "./verkauf.js?v=9";
 import { renderDingText, DETAILS } from "./ding-text.js?v=5";
 import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=5";
+import { zeichen } from "./zeichen.js?v=1";
 import { gleiten, festeAnordnung } from "./bewegung.js?v=4";
 
 // Als Knöpfe nur die häufigsten, der Rest unter „Andere …“ (sonst ist jede Karte bei „Noch ergänzen“ sehr lang).
@@ -368,16 +369,17 @@ function renderUebersicht(box, kopf, dinge, bild, nav, neuZeichnen, entsorgen, e
   // Seit 0.35.1 (iPhone-Test 23.11.2026: „riesiger Design-Unterschied“ zur Kleidung): oben vier große Knöpfe wie bei der Kleidung
   // (gleiche Form, Farben abwechselnd), darunter „📷 Tipps zum Fotografieren ⓘ“, Überschriften wie „Kleiderschrank“.
   // „Zum Verkaufen“ zeigt unten in der Liste den Bereich „💰 Zum Verkaufen“.
-  const sym = s => el("span", { class: "sym", "aria-hidden": "true" }, s);
+  // Seit 0.45 einheitliche Strich-Symbole wie bei der Kleidung (zeichen.js)
+  const sym = name => el("span", { class: "sym", "aria-hidden": "true" }, zeichen(name));
   const zumVerkaufen = () => {
     filter.stand = "verkaufen"; filter.kategorie = filter.raum = null; filter.suche = "";
     Promise.resolve(neuZeichnen()).then(() => document.getElementById("dingListe")?.scrollIntoView({ block: "start" }));
   };
   const knoepfe = el("div", { class: "haupt-knoepfe" },
-    el("label", { class: "haupt upload" }, sym("＋"), "Sachen hinzufügen", eingabe),
-    el("button", { type: "button", class: "haupt outfit", onclick: () => nav.go({ v: "wunsch" }) }, sym("✎︎"), "Wunschliste"),
-    el("button", { type: "button", class: "haupt upload", onclick: () => nav.go({ v: "kisten" }) }, sym("📦"), "Umzugskisten"),
-    el("button", { type: "button", class: "haupt outfit", onclick: zumVerkaufen }, sym("€"), "Zum Verkaufen"));
+    el("label", { class: "haupt upload" }, sym("plus"), "Sachen hinzufügen", eingabe),
+    el("button", { type: "button", class: "haupt outfit", onclick: () => nav.go({ v: "wunsch" }) }, sym("tasche"), "Wunschliste"),
+    el("button", { type: "button", class: "haupt upload", onclick: () => nav.go({ v: "kisten" }) }, sym("kiste"), "Umzugskisten"),
+    el("button", { type: "button", class: "haupt outfit", onclick: zumVerkaufen }, sym("euro"), "Zum Verkaufen"));
   const tipp = mitInfo(el("p", {}, "📷 Tipps zum Fotografieren"),
     "Fotografiere ein Ding nach dem anderen, am besten einzeln vor ruhigem Hintergrund. Du kannst auch mehrere Fotos auf einmal auswählen.",
     "Jedes Foto wird gleich gespeichert und bekommt eine feste Nummer (H001, H002 …). Danach tippst du unter „Noch ergänzen“ an, was es ist, und gibst ihm einen kurzen Namen.",
