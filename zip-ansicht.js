@@ -13,7 +13,7 @@ import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=23";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
 import { kleiderschrankSchritt } from "./chatgpt.js?v=27";
 import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=9";
-import { reisenPruefen } from "./koffer.js?v=12";
+import { reisenPruefen } from "./koffer.js?v=13";
 import { dingPruefen } from "./haushalt.js?v=11";
 import { kistenPruefen } from "./umzug.js?v=11";
 import { wunschPruefen } from "./wunsch.js?v=2";
@@ -44,7 +44,7 @@ const dingNummern = (nrs, max = 12) => nrs.slice(0, max).map(dingNrText).join(",
 const lookName = (o, i) => `Outfits/${String(i + 1).padStart(2, "0")} - ${ohneSonderzeichen(o.name).slice(0, 50).trim() || "Outfit"}.jpg`;
 const LIES_MICH = "Sicherung des Outfit-Helfers\r\n\r\n" +
   "Zum Wiederherstellen: App öffnen, auf der Startseite unten „💾 Sicherung“ antippen, dann „Sicherung auswählen …“ und diese ZIP-Datei wählen. Entpacken ist nicht nötig.\r\n\r\n" +
-  "Die Fotos heißen nach ihrer Nummer (z. B. „012 - T-Shirt braun.jpg“). Im Ordner „Outfits“ liegen die Fotos deiner fertigen Outfits, im Ordner „Haushalt“ die Fotos deiner Sachen im Haushalt (z. B. „H012 - Wasserkocher.jpg“). In angaben.json stehen alle Angaben, Ordner, „Mein Stil“, fertige Outfits, Reisen aus „Koffer packen“, Umzugskisten, die Wunschliste und eigene Knöpfe.\r\n\r\n" +
+  "Die Fotos heißen nach ihrer Nummer (z. B. „012 - T-Shirt braun.jpg“). Im Ordner „Outfits“ liegen die Fotos deiner fertigen Outfits, im Ordner „Haushalt“ die Fotos deiner Sachen im Haushalt (z. B. „H012 - Wasserkocher.jpg“). In angaben.json stehen alle Angaben, Ordner, „Mein Stil“, fertige Outfits, Reisen (Koffer, To-dos, Orte), Umzugskisten, die Wunschliste und eigene Knöpfe.\r\n\r\n" +
   "Verkaufte Teile sind auch dabei, damit deine Übersicht „Verkauft“ erhalten bleibt. 30 Tage nach dem Verkauf nur noch mit einem kleinen Foto.\r\n\r\n" +
   "Die Datei enthält persönliche Fotos und Angaben. Nur an Menschen weitergeben, die das sehen dürfen.\r\n";
 
@@ -520,7 +520,7 @@ export function renderZip(box, kopf, items, letzte, stil, sonst, aktualisieren, 
   fill(box, kopf,
     el("div", { class: "panel" },
       mitInfo(el("strong", {}, "Sicherung speichern"),
-        "Packt alle Teile mit Fotos, deine Sachen im Haushalt mit Fotos, Ordner, „Mein Stil“, fertige Outfits, deine Reisen aus „Koffer packen“ und deine eigenen Knöpfe in eine ZIP-Datei. Was im Papierkorb liegt, kommt nicht mit.",
+        "Packt alle Teile mit Fotos, deine Sachen im Haushalt mit Fotos, Ordner, „Mein Stil“, fertige Outfits, deine Reisen (Koffer, To-dos, Orte) und deine eigenen Knöpfe in eine ZIP-Datei. Was im Papierkorb liegt, kommt nicht mit.",
         "Verkaufte Teile kommen mit, damit deine Übersicht „✅ Verkauft“ erhalten bleibt. 30 Tage nach dem Verkauf nur noch mit kleinem Foto (bis dahin kann noch etwas zurückkommen), so wird die Datei nicht mit jedem Verkauf größer.",
         `Tipp: ${mobil() ? "In der Dateien-App" : "Im Ordner"} nach „Datum“ sortieren, nicht nach „Name“ (nach Name käme der 01.11. vor dem 25.10.).`),
       el("p", { class: "hint" }, stand),

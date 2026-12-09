@@ -367,6 +367,6 @@ function renderUebersicht(box, kopf, items, bild, nav) {
         el("span", { class: "anzahl reise-stand" }, stand),
         el("span", { class: "outfit-mini" }, ...teile.slice(1, 7).map(t => el("img", { src: bild(t.vorschau), alt: `Nr. ${nrText(t.nr)}`, loading: "lazy" })))));
   };
-  fill(box, kopf("🧳 Koffer packen", "Deine Reisen. Tippe eine an, um weiterzupacken."), el("div", { class: "actions" }, neu),
+  fill(box, kopf("🧳 Reisen", "Tippe eine Reise an: Koffer packen, To-dos und Orte, die du dir merkst."), el("div", { class: "actions" }, neu),
     ...[...reisen].sort((a, b) => b.geaendert.localeCompare(a.geaendert)).map(karte));
 }
