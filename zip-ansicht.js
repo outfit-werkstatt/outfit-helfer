@@ -8,16 +8,16 @@
 // Dateiname bewusst ohne „sicherung“ (die private Sperrliste würde die Datei sonst nicht hochladen).
 import { zipErstellen, zipLesen } from "./zip-format.js?v=2";
 import { allItems, getPhoto, getFolders, getStil, getCustom, getMeta, setMeta, getOutfits, getLookFoto, replaceAll, askPersist, nrText, allDinge, getDingFoto, dingNrText } from "./speicher.js?v=12";
-import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleichen, mitInfo, ZUSTAENDE, mobil, datumText, mitWachSperre } from "./ui.js?v=21";
-import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=22";
+import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleichen, mitInfo, ZUSTAENDE, mobil, datumText, mitWachSperre } from "./ui.js?v=22";
+import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=23";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
-import { kleiderschrankSchritt } from "./chatgpt.js?v=26";
-import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=8";
-import { reisenPruefen } from "./koffer.js?v=10";
-import { dingPruefen } from "./haushalt.js?v=9";
-import { kistenPruefen } from "./umzug.js?v=9";
-import { wunschPruefen } from "./wunsch.js?v=1";
-import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=3";
+import { kleiderschrankSchritt } from "./chatgpt.js?v=27";
+import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=9";
+import { reisenPruefen } from "./koffer.js?v=11";
+import { dingPruefen } from "./haushalt.js?v=10";
+import { kistenPruefen } from "./umzug.js?v=10";
+import { wunschPruefen } from "./wunsch.js?v=2";
+import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=4";
 
 const APP = "Outfit-Helfer", FORMAT = 1, TAG = 24 * 3600 * 1000, ERINNERN_TAGE = 14, ERINNERN_NEU = 6;
 // Verkaufte Teile kommen erst nach so vielen Tagen nur noch mit kleinem Foto in die Sicherung (vorher kann noch etwas zurückkommen)
@@ -204,7 +204,7 @@ function pruefen(j) {
     // Bekannte Arten bekommen ihre Gruppe aus der App (auch wenn sie in der Datei fehlt), eigene Arten die aus der Datei
     const teil = { nr, art, gruppe: GROUP_OF.get(art) ?? (GRUPPEN.has(t.gruppe) ? t.gruppe : null), farben: liste(t.farben, 30, 2),
       muster: text(t.muster, 30), material: text(t.material, 30), aermel: text(t.aermel, 30), schnitt: text(t.schnitt, 30),
-      weite: text(t.weite, 30), laenge: text(t.laenge, 30), bund: text(t.bund, 30), stil: liste(t.stil, 30, 5),
+      kragen: text(t.kragen, 30), weite: text(t.weite, 30), laenge: text(t.laenge, 30), bund: text(t.bund, 30), stil: liste(t.stil, 30, 5),
       saison: liste(t.saison, 30, 4).filter(s => SAISONS.includes(s)),
       notiz: typeof t.notiz === "string" ? cleanText(t.notiz).slice(0, 200) || null : null, nichtAnziehen: t.nichtAnziehen === true,
       // Für Vinted (seit 0.22): Marke, Größe, Zustand (nur die Stufen, die es bei Vinted gibt)

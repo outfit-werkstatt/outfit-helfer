@@ -298,6 +298,8 @@ export const HOSENSCHNITTE = [...names(LEGS), "mit Bündchen"];
 // Stil ist Geschmack. Gezeigt wird jedes Merkmal nur, wo es passt.
 // feld = Name der Liste für selbst eingetippte Einträge (null = nicht erlaubt)
 export const MERKMALE = {
+  // Kragen / Ausschnitt (seit 0.41, iPhone-Test: ein Rollkragenpullover ließ sich nur als „Pullover“ merken). Die KI wählt nichts vor.
+  kragen: { label: "Kragen / Ausschnitt", feld: "Kragen", werte: ["Rundhals", "V-Ausschnitt", "Rollkragen", "Stehkragen", "Hemdkragen", "Kapuze"], passt: (a, g) => ["Oberteile", "Jacken & Mäntel", "Kleider & Einteiler"].includes(g) },
   weite: { label: "Weite", feld: "Weite", werte: ["figurnah", "normal", "locker", "oversize"], passt: (a, g) => ["Oberteile", "Jacken & Mäntel", "Kleider & Einteiler"].includes(g) },
   laengeOben: { label: "Länge", feld: "Länge oben", werte: ["bauchfrei", "kurz", "normal", "lang"], passt: (a, g) => ["Oberteile", "Jacken & Mäntel"].includes(g) },
   laengeUnten: { label: "Länge", feld: "Länge Rock/Kleid", werte: ["mini", "knielang", "midi", "maxi", "knöchellang"], passt: (a, g) => a === "Rock" || g === "Kleider & Einteiler" },
@@ -374,7 +376,7 @@ export function angabenFelder(opt, onChange = () => {}) {
     const w = choice({ field: m.feld, options: m.werte, more: m.more || [], selected: opt[k]?.selected || [] });
     return [k, { w, f: field(m.label, null, w.el), m }];
   }));
-  const mehr = el("details", { class: "mehr", open: !!opt.mehrOffen }, el("summary", {}, "Mehr Angaben (freiwillig): Passform, Länge, Stil, Saison, Notiz, für Vinted"),
+  const mehr = el("details", { class: "mehr", open: !!opt.mehrOffen }, el("summary", {}, "Mehr Angaben (freiwillig): Kragen, Passform, Länge, Stil, Saison, Notiz, für Vinted"),
     ...Object.values(extra).map(x => x.f), field("Notiz", null, notiz),
     field("Vorschläge", null, nicht.el, "Das Teil bleibt im Kleiderschrank, kommt aber nie in Outfit-Vorschläge."),
     el("div", { class: "abschnitt" }, "🏷 Für Vinted (freiwillig)"),
@@ -396,7 +398,7 @@ export function angabenFelder(opt, onChange = () => {}) {
       const a = art.get()[0];
       return { art: a, gruppe: groupOf(a), farben: farbe.get(), muster: fMuster.hidden ? null : muster.get()[0] || null, material: material.get()[0] || null,
         aermel: fArmel.hidden ? null : aermel.get()[0] || null, schnitt: fSchnitt.hidden ? null : schnitt.get()[0] || null,
-        weite: wert("weite"), laenge: wert("laengeOben") ?? wert("laengeUnten"), bund: wert("bund"),
+        kragen: wert("kragen"), weite: wert("weite"), laenge: wert("laengeOben") ?? wert("laengeUnten"), bund: wert("bund"),
         stil: extra.stil.w.get(), saison: extra.saison.w.get(), notiz: cleanText(notiz.value) || null, nichtAnziehen: nicht.get().length > 0,
         marke: marke.get(), groesse: vWert("groesseKleidung") ?? vWert("groesseSchuhe"), zustand: vWert("zustand") };
     },
@@ -413,7 +415,7 @@ export function angabenVon(t) {
     material: { options: t.material ? [t.material] : [], selected: t.material ? [t.material] : [] },
     aermel: { selected: t.aermel ? [t.aermel] : [] },
     schnitt: { selected: t.schnitt ? [t.schnitt] : [] },
-    weite: { selected: t.weite ? [t.weite] : [] }, bund: { selected: t.bund ? [t.bund] : [] },
+    kragen: { selected: t.kragen ? [t.kragen] : [] }, weite: { selected: t.weite ? [t.weite] : [] }, bund: { selected: t.bund ? [t.bund] : [] },
     // Länge steht in einem Feld; sie gehört zu Oberteil- oder Rock/Kleid-Länge, je nach Art
     laengeOben: { selected: t.laenge && MERKMALE.laengeOben.passt(t.art, t.gruppe) ? [t.laenge] : [] },
     laengeUnten: { selected: t.laenge && !MERKMALE.laengeOben.passt(t.art, t.gruppe) ? [t.laenge] : [] },

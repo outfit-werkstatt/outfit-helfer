@@ -4,12 +4,13 @@
 // Seit 0.28 (Wunsch 18.11.2026, „Kreta Sommer 2026“): mehrere Reisen mit Namen, jede mit eigener Packliste, eigenen Haken und eigener
 // Chat-Antwort. Gespeichert in meta „reisen“ und in der Sicherung (mit Namen sind sie etwas zum Behalten, z. B. als Vorlage fürs nächste Jahr).
 // Texte nur per textContent/DOM, nie per innerHTML (Name und eigene Einträge sind eingetippter Text).
-import { el, fill, toast, fehlerToast, field, choice, clean, mitInfo, info, beschreibung } from "./ui.js?v=21";
+import { el, fill, toast, fehlerToast, field, choice, clean, mitInfo, info, beschreibung } from "./ui.js?v=22";
 import { getMeta, setMeta, nrText } from "./speicher.js?v=12";
-import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, kofferMenge, platzVon, KOFFER_ANLAESSE, KOFFER_TAGE, KOFFER_PLATZ_NAME, TEMPERATUREN, WETTER } from "./regeln.js?v=23";
-import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=26";
-import { miniKachel } from "./passt.js?v=32";
-import { stilAktuell } from "./stil.js?v=22";
+import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, kofferMenge, platzVon, KOFFER_ANLAESSE, KOFFER_TAGE, KOFFER_PLATZ_NAME, TEMPERATUREN, WETTER } from "./regeln.js?v=24";
+import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=27";
+import { miniKachel } from "./passt.js?v=33";
+import { stilAktuell } from "./stil.js?v=23";
+import { todoTeil, planTeil, todosPruefen, planPruefen, zielPruefen } from "./reiseplan.js?v=1";
 
 const WASCHEN = "Ich kann waschen", HAND = "Nur Handgepäck";
 let popNr = null; // Nummer des gerade abgehakten Teils (ploppt beim nächsten Zeichnen kurz auf, seit 0.37)
@@ -29,14 +30,16 @@ function extrasAnpassen(liste, vorher, nachher) {
   return out;
 }
 const leer = () => ({ eingaben: { tage: null, temperatur: null, wetter: [], anlaesse: [], waschen: false, handgepaeck: false },
-  nrs: null, gepackt: [], tage: null, luecken: [], tipps: [], extras: null, quelle: null, gepacktFuer: null });
+  nrs: null, gepackt: [], tage: null, luecken: [], tipps: [], extras: null, quelle: null, gepacktFuer: null,
+  todos: [], plan: [], ziel: null }); // seit 0.41: To-dos, Reiseplan und Reiseziel (reiseplan.js)
 let reisen = null;           // [{ id, name, erstellt, geaendert, ...wie leer() }] aus meta „reisen“, beim ersten Öffnen geladen
 let aendern = false;         // „✏️ Teile ändern“ ist an (pro Sitzung)
 let reiseOffen = false, tageOffen = false, chatOffen = false;
 const neueId = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const ID = /^r[a-z0-9]{1,40}$/;
 // Eine Reise ohne Namen, ohne Angaben und ohne Packliste (z. B. „＋ Neue Reise“ angetippt und gleich wieder zurück) zählt nicht
-const leerReise = r => !r.name && r.nrs === null && !r.extras && !r.eingaben.tage && !r.eingaben.temperatur && !r.eingaben.wetter.length && !r.eingaben.anlaesse.length;
+const leerReise = r => !r.name && r.nrs === null && !r.extras && !r.eingaben.tage && !r.eingaben.temperatur && !r.eingaben.wetter.length && !r.eingaben.anlaesse.length &&
+  !r.todos?.length && !r.plan?.length && !r.ziel;
 
 /* ---------- Speichern und Laden ---------- */
 const zahlen = (v, max) => Array.isArray(v) ? [...new Set(v.filter(n => Number.isInteger(n) && n > 0 && n <= 999999))].slice(0, max) : [];
@@ -61,6 +64,7 @@ function pruefen(o) {
         selbst: x.selbst === true, eigen: x.eigen === true }; });
   k.quelle = o.quelle === "chat" ? "chat" : o.quelle === "app" ? "app" : null;
   k.gepacktFuer = typeof o.gepacktFuer === "string" ? o.gepacktFuer.slice(0, 1000) : null;
+  k.todos = todosPruefen(o.todos); k.plan = planPruefen(o.plan); k.ziel = zielPruefen(o.ziel);
   return k;
 }
 const zeit = v => typeof v === "string" && v.length < 40 && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
@@ -100,6 +104,7 @@ const speichern = (r = null, merken = true) => {
 };
 const eingabenSchluessel = e => JSON.stringify([e.tage, e.temperatur, e.wetter, e.anlaesse, e.waschen, e.handgepaeck]);
 const fuerText = e => [e.tage && `${e.tage} ${e.tage === 1 ? "Tag" : "Tage"}`, e.temperatur, ...e.wetter, ...e.anlaesse].filter(Boolean).join(" · ");
+const kurzText = e => [e.tage && `${e.tage} ${e.tage === 1 ? "Tag" : "Tage"}`, e.temperatur].filter(Boolean).join(" · ");
 function neueReise() {
   if (reisen.filter(r => !leerReise(r)).length >= MAX_REISEN) { toast(`Höchstens ${MAX_REISEN} Reisen. Lösch zuerst eine alte.`); return null; }
   const jetzt = new Date().toISOString(), r = { id: neueId(), name: null, erstellt: jetzt, geaendert: jetzt, ...leer() };
@@ -176,9 +181,11 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   if (gepackt) {
     // Rechts nur „ändern“: Die Angaben stehen schon oben unter dem Namen. Vorher stand hier der ganze Text („5 Tage · unter 5° · …“),
     // der nicht umbrach und die Seite breiter machte (iPhone-Test 18.11.2026: Seite ließ sich nach links wischen).
-    reise = el("details", { class: "klappe" }, el("summary", {}, el("span", {}, "Deine Reise"), el("span", { class: "klappe-zahl" }, "ändern")), el("div", { class: "panel" }, ...reiseInhalt));
+    reise = el("details", { class: "klappe", "data-anker": "reise", "data-anker-ruhig": "" }, el("summary", {}, el("span", {}, "Deine Reise"), el("span", { class: "klappe-zahl" }, "ändern")), el("div", { class: "panel" }, ...reiseInhalt));
     reise.open = reiseOffen; reise.ontoggle = () => { reiseOffen = reise.open; };
-  } else reise = el("div", { class: "panel" }, el("strong", {}, "Deine Reise"), ...reiseInhalt);
+  } else reise = el("div", { class: "panel", "data-anker": "reise", "data-anker-ruhig": "" }, el("strong", {}, "Deine Reise"), ...reiseInhalt);
+  // Seit 0.41: To-dos und Reiseplan (reiseplan.js), in beiden Ansichten (vor und nach dem Packen)
+  const hilfe = { speichern, neuZeichnen }, todoEl = todoTeil(koffer, hilfe), planEl = planTeil(koffer, hilfe);
 
   // --- Mit ChatGPT oder Gemini ---
   // id: Jede Reise hat ihre eigene Chat-Antwort; name kommt mit in die Anfrage („Reise: Kreta Sommer 2026“)
@@ -205,7 +212,8 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   kopieren.onclick = () => {
     const neu = neueReise();
     if (!neu) return;
-    const kopie = JSON.parse(JSON.stringify({ eingaben: e, nrs: koffer.nrs, tage: koffer.tage, luecken: koffer.luecken, tipps: koffer.tipps, quelle: koffer.quelle, gepacktFuer: koffer.gepacktFuer }));
+    const kopie = JSON.parse(JSON.stringify({ eingaben: e, nrs: koffer.nrs, tage: koffer.tage, luecken: koffer.luecken, tipps: koffer.tipps, quelle: koffer.quelle, gepacktFuer: koffer.gepacktFuer,
+      plan: koffer.plan, ziel: koffer.ziel, todos: koffer.todos.map(x => ({ ...x, erledigt: false })) }));
     Object.assign(neu, kopie, { name: koffer.name ? `${koffer.name} (Kopie)`.slice(0, MAX_NAME) : null, gepackt: [],
       extras: koffer.extras ? koffer.extras.map(x => ({ text: x.text, gepackt: false, menge: x.menge ?? null, selbst: !!x.selbst, eigen: !!x.eigen })) : null });
     speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du unter „Deine Reise“.");
@@ -220,7 +228,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const unten = leerReise(koffer) ? null : el("div", { class: "actions wrap" }, gepackt ? kopieren : null, loeschen);
   const kopfEl = kopf(koffer.name || "Neue Reise", gepackt ? fuer || null : "Tipp an, wie lange und wofür, dann packt die App oder der Chat.");
 
-  if (!gepackt) { fill(box, kopfEl, reise, chatTeil, unten); return; }
+  if (!gepackt) { fill(box, kopfEl, reise, chatTeil, todoEl, planEl, unten); return; }
 
   // --- Packliste ---
   const drin = koffer.nrs.map(n => nachNr.get(n)), fehlt = koffer.nrs.filter((n, i) => !drin[i] || drin[i].geloescht || drin[i].verkauf === "verkauft");
@@ -258,7 +266,8 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const reiseGeaendert = koffer.gepacktFuer && koffer.gepacktFuer !== eingabenSchluessel(e);
   const fuellung = el("div", {}); fuellung.style.width = `${gesamt ? Math.round(100 * zahl / gesamt) : 0}%`;
   const balken = el("div", { class: "bar" }, fuellung);
-  const liste = el("div", { class: "panel" },
+  // data-anker-ruhig (seit 0.41): Beim Abhaken bleibt die Liste an ihrer Stelle, ohne Leuchten
+  const liste = el("div", { class: "panel", "data-anker": "liste", "data-anker-ruhig": "" },
     el("div", { class: "koffer-stand" }, el("strong", {}, "Packliste"), el("span", {}, `${zahl} von ${gesamt} eingepackt`)), balken,
     el("p", { class: "hint" }, aendern ? "Tippe ein Teil an, um es herauszunehmen, oder ein Teil bei „Dazu nehmen“, um es einzupacken."
       : `Tippe ein Teil an, wenn es im Koffer ist.${koffer.quelle === "chat" ? " Diese Liste stammt aus deiner Chat-Antwort." : ""}`),
@@ -321,12 +330,12 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     koffer.extras = [...extras, { text, gepackt: false, menge: null, selbst: false, eigen: true }]; speichern(koffer); neuZeichnen();
   };
   neuText.onkeydown = ev => { if (ev.key === "Enter") neuKnopf.click(); };
-  const sonstiges = el("div", { class: "panel" }, el("strong", {}, "Außerdem einpacken"),
+  const sonstiges = el("div", { class: "panel", "data-anker": "extras", "data-anker-ruhig": "" }, el("strong", {}, "Außerdem einpacken"),
     el("p", { class: "hint" }, "Was nicht im Kleiderschrank ist. Eigene Einträge kannst du dazuschreiben."),
     extraListe, el("div", { class: "extra-neu" }, neuText, neuKnopf));
 
   const tipps = koffer.tipps.length ? el("div", { class: "panel" }, el("strong", {}, "Tipps"), el("ul", { class: "tipps" }, ...koffer.tipps.map(x => el("li", {}, x)))) : null;
-  fill(box, kopfEl, liste, tage, sonstiges, tipps, reise, chatTeil, unten);
+  fill(box, kopfEl, liste, tage, sonstiges, todoEl, planEl, tipps, reise, chatTeil, unten);
 }
 
 /* ---------- „Deine Reisen“ ---------- */
@@ -345,7 +354,10 @@ function renderUebersicht(box, kopf, items, bild, nav) {
       el("span", { class: "look" }, teile[0] ? el("img", { src: bild(teile[0].vorschau), alt: "" }) : el("span", { class: "koffer-zeichen" }, "✈︎")),
       el("span", { class: "outfit-info" },
         el("span", { class: "name" }, r.name || "Reise ohne Namen"),
-        el("span", { class: "anzahl" }, [fuerText(r.eingaben), stand].filter(Boolean).join(" · ")),
+        // Kurz (seit 0.41, iPhone-Test: die lange Aufzählung aller Wetter und Unternehmungen sah unschön aus): nur Tage und
+        // Temperatur, der Stand in einer eigenen Zeile. Alles andere steht in der Reise selbst.
+        el("span", { class: "anzahl" }, kurzText(r.eingaben) || "Noch keine Angaben"),
+        el("span", { class: "anzahl reise-stand" }, stand),
         el("span", { class: "outfit-mini" }, ...teile.slice(1, 7).map(t => el("img", { src: bild(t.vorschau), alt: `Nr. ${nrText(t.nr)}`, loading: "lazy" })))));
   };
   fill(box, kopf("🧳 Koffer packen", "Deine Reisen. Tippe eine an, um weiterzupacken."), el("div", { class: "actions" }, neu),

@@ -2,27 +2,27 @@
 // Startseite mit Ordnern („Mein Kleiderschrank“ = immer alle Teile, dazu eigene Ordner wie Alben in der Fotos-App,
 // ein Teil kann in mehreren sein), Ordner-Ansicht mit Filtern, Teil-Ansicht (ändern, Ordner, Papierkorb), Papierkorb.
 // Jede Ansicht bekommt einen Eintrag im Verlauf, damit „Zurück“ (Knopf, Wischen, Android-Taste) funktioniert.
-import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=21";
+import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
-import { renderStil, stilKurz } from "./stil.js?v=22";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=41";
-import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=32";
-import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=29";
-import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=13";
-import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=26";
-import { renderVinted } from "./vinted.js?v=20";
+import { renderStil, stilKurz } from "./stil.js?v=23";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=42";
+import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=33";
+import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=30";
+import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
+import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=27";
+import { renderVinted } from "./vinted.js?v=21";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=10";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=9";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=9";
-import { renderKisten, kistenLaden } from "./umzug.js?v=9";
-import { renderWunsch, wunschLaden } from "./wunsch.js?v=1";
-import { renderSchonDa } from "./schonda.js?v=6";
+import { renderKoffer } from "./koffer.js?v=11";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=10";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=10";
+import { renderKisten, kistenLaden } from "./umzug.js?v=10";
+import { renderWunsch, wunschLaden } from "./wunsch.js?v=2";
+import { renderSchonDa } from "./schonda.js?v=7";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,
-  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=8";
-import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=3";
-import { tourEinrichten } from "./tour.js?v=1";
-import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei } from "./bewegung.js?v=2";
+  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=9";
+import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=4";
+import { tourEinrichten } from "./tour.js?v=2";
+import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei, ziehenEinrichten } from "./bewegung.js?v=3";
 
 // Feste Ordner: „Mein Kleiderschrank“ (alle) und „Ziehe ich nicht an“ (füllt sich von selbst, erscheint nur, wenn es solche Teile gibt).
 // Seit 0.26 ebenso „💰 Zum Verkaufen“ (will ich verkaufen + bei Vinted eingestellt) und „✅ Verkauft“ (nicht mehr im Kleiderschrank).
@@ -483,7 +483,7 @@ function passtSuche(t, q) {
   q = q.trim().toLowerCase().replace(/^nr\.?\s*/, "");
   if (!q) return true;
   if (/^\d+$/.test(q)) return t.nr === Number(q) || String(t.groesse || "").toLowerCase().split(/[\s/]+/).includes(q);
-  const text = [t.art, t.gruppe, ...(t.farben || []), t.muster, t.material, t.aermel, t.schnitt, t.weite, t.laenge, t.bund,
+  const text = [t.art, t.gruppe, ...(t.farben || []), t.muster, t.material, t.kragen, t.aermel, t.schnitt, t.weite, t.laenge, t.bund,
     ...(t.stil || []), ...(t.saison || []), t.notiz, t.marke, t.groesse, t.zustand, t.verliehen?.an].filter(Boolean).join(" ").toLowerCase();
   return q.split(/\s+/).every(w => text.includes(w));
 }
@@ -760,7 +760,7 @@ function renderTeil(items, folders, s, foto) {
   const angaben = el("dl", { class: "angaben" },
     ...zeile("Art", t.gruppe ? `${t.gruppe} › ${t.art}` : t.art), ...zeile("Farbe", (t.farben || []).join(" / ")),
     ...zeile("Muster", t.muster), ...zeile("Material", t.material || "noch nicht gewählt"),
-    ...zeile("Ärmel", t.aermel), ...zeile("Hosenschnitt", t.schnitt),
+    ...zeile("Kragen", t.kragen), ...zeile("Ärmel", t.aermel), ...zeile("Hosenschnitt", t.schnitt),
     ...zeile("Weite", t.weite), ...zeile("Länge", t.laenge), ...zeile("Bund", t.bund),
     ...zeile("Stil", t.stil?.join(", ")), ...zeile("Saison", t.saison?.join(", ")), ...zeile("Notiz", t.notiz),
     ...zeile("Vorschläge", t.nichtAnziehen ? "🚫 Ziehe ich nicht an" : null),
@@ -914,6 +914,13 @@ export async function initSchrank() {
   try { await aufraeumen(); } catch (e) { console.error(e); }
   try { await dingeAufraeumen(); } catch (e) { console.error(e); }
   schwebeEinrichten();
+  // Nach unten ziehen (seit 0.41): auf der Startseite die App neu laden (holt auch eine neue Version), sonst die Ansicht neu zeichnen.
+  // Nicht neu laden, solange Fotos beim Hinzufügen warten oder „Angaben ändern“ offen ist.
+  ziehenEinrichten($("rahmen"), async () => {
+    if (bearbeitet) return;
+    if (current.v === "start" && !document.querySelector("#pruefen .check")) { location.reload(); return new Promise(() => {}); }
+    await neuZeichnen();
+  });
   // Rundtour (seit 0.36): Knopf „?“ und beim ersten Öffnen einmal fragen
   tourEinrichten({ bereich: () => bereich, zeigeBereich: b => zeigeBereich(b, false), aufStart: () => current.v === "start" });
   const wieder = await sitzungLaden().catch(e => { console.error(e); return null; });

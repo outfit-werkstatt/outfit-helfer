@@ -4,7 +4,7 @@
 // Nur die Startseite, Kleidung und Haushalt; innen erklären die ⓘ-Knöpfe. Die Seite wird abgedunkelt, ein Knopf hell hervorgehoben,
 // daneben eine Sprechblase. Unterwegs schaltet die Tour selbst zwischen Kleidung und Haushalt um und am Ende zurück.
 // Nur feste Texte, alles per textContent.
-import { el, fill } from "./ui.js?v=21";
+import { el, fill } from "./ui.js?v=22";
 
 const GESEHEN = "tourAngeboten";
 const merken = () => { try { localStorage.setItem(GESEHEN, "1"); } catch { /* nur nicht gemerkt */ } };

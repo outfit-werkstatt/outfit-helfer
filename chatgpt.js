@@ -12,12 +12,12 @@
 // 5. Auf Wunsch Bild vom Outfit: Bild-Paket (die Teile groß) + Bild-Wunsch als eigene Nachricht.
 // Die App schickt selbst nichts: Die Nutzerin lädt Bilder und Text selbst im Chat hoch (Hinweis auf OpenAI/Google steht dabei).
 // Die eingefügte Antwort ist fremder Text: nur per textContent anzeigen, nur Nummern daraus übernehmen.
-import { el, fill, choice, field, mitInfo, toast, fehlerToast, beschreibung, cleanText, saisonVorschlag, wieVon, groupOf, tabelle, mobil, datumText } from "./ui.js?v=21";
+import { el, fill, choice, field, mitInfo, toast, fehlerToast, beschreibung, cleanText, saisonVorschlag, wieVon, groupOf, tabelle, mobil, datumText } from "./ui.js?v=22";
 import { nrText, getMeta, setMeta, getPhoto } from "./speicher.js?v=12";
-import { stilAktuell, stilZeilen } from "./stil.js?v=22";
-import { imChat } from "./regeln.js?v=23";
+import { stilAktuell, stilZeilen } from "./stil.js?v=23";
+import { imChat } from "./regeln.js?v=24";
 import { GROUPS, GROUP_OF } from "./ki.js?v=9";
-import { speichernKnopf } from "./fertig.js?v=13";
+import { speichernKnopf } from "./fertig.js?v=14";
 
 const MAX_ANTWORT = 20000, MAX_ZUSATZ = 500; // Zusatz: beim Koffer bis 500 Zeichen (Reise beschreiben), sonst 300
 // Pro Sitzung gemerkt (Ansichten werden bei jedem Tippen neu gezeichnet). Antwort und Zusatz getrennt je Frage,
@@ -30,14 +30,14 @@ const merk = new Map(); // Schlüssel → { zusatz, antwort, angezeigt, bildOutf
 const merkSchluessel = frage => frage.koffer ? "koffer:" + (frage.koffer.id || "neu") : frage.teil ? "teil:" + frage.teil.nr : "situation";
 const merker = frage => {
   const k = merkSchluessel(frage);
-  if (!merk.has(k)) merk.set(k, { zusatz: "", antwort: "", angezeigt: "", bildOutfit: "Outfit 1", offen: { 2: true, 3: false, 4: false }, anfrageFuer: null, bildKopiert: false, jetzt: null });
+  if (!merk.has(k)) merk.set(k, { zusatz: "", antwort: "", angezeigt: "", bildOutfit: "Outfit 1", offen: { 2: true, 3: false, 4: false }, anfrageFuer: null, mitEins: false, bildKopiert: false, jetzt: null });
   return merk.get(k);
 };
 // Merken über einen Neustart (seit 0.27, Wunsch 18.11.2026): schrank.js legt das beim Verlassen der App in meta „sitzung“ ab
 // und gibt es beim nächsten Start zurück. Nur einfache Daten; beim Zurückholen geprüft (Texte gekürzt, nur bekannte Felder).
 const MAX_MERK = 30;
 export const chatMerkStand = () => Object.fromEntries([...merk].slice(-MAX_MERK).map(([k, m]) => [k,
-  { zusatz: m.zusatz, antwort: m.antwort, angezeigt: m.angezeigt, bildOutfit: m.bildOutfit, offen: m.offen, anfrageFuer: m.anfrageFuer, bildKopiert: m.bildKopiert, jetzt: m.jetzt }]));
+  { zusatz: m.zusatz, antwort: m.antwort, angezeigt: m.angezeigt, bildOutfit: m.bildOutfit, offen: m.offen, anfrageFuer: m.anfrageFuer, mitEins: m.mitEins, bildKopiert: m.bildKopiert, jetzt: m.jetzt }]));
 export function chatMerkLaden(o) {
   if (!o || typeof o !== "object") return;
   const txt = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
@@ -46,7 +46,7 @@ export function chatMerkLaden(o) {
     const offen = m.offen && typeof m.offen === "object" ? m.offen : {};
     merk.set(k, { zusatz: txt(m.zusatz, MAX_ZUSATZ), antwort: txt(m.antwort, MAX_ANTWORT), angezeigt: txt(m.angezeigt, MAX_ANTWORT), bildOutfit: txt(m.bildOutfit, 40) || "Outfit 1",
       offen: { 2: offen[2] === true, 3: offen[3] === true, 4: offen[4] === true }, anfrageFuer: typeof m.anfrageFuer === "string" ? m.anfrageFuer.slice(0, 2000) : null,
-      bildKopiert: m.bildKopiert === true,
+      bildKopiert: m.bildKopiert === true, mitEins: m.mitEins === true,
       // „Jetzt im Chat“ (seit 0.36): nur bekannte Arten, Anzahl der Bilder als kleine Zahl
       jetzt: m.jetzt && typeof m.jetzt === "object" && JETZT_ARTEN.includes(m.jetzt.art)
         ? { art: m.jetzt.art, bilder: Number.isInteger(m.jetzt.bilder) && m.jetzt.bilder >= 0 && m.jetzt.bilder <= 50 ? m.jetzt.bilder : 0, frage: m.jetzt.frage === true } : null });
@@ -66,7 +66,7 @@ export function teilZeile(t, mitSaison = true) {
   const z = [`Nr. ${nrText(t.nr)} – ${beschreibung(t)}`];
   if (t.muster && t.muster !== "Einfarbig") z.push("Muster: " + t.muster);
   if (t.material) z.push("Material: " + t.material);
-  for (const [k, n] of [["aermel", "Ärmel"], ["schnitt", "Hosenschnitt"], ["weite", "Weite"], ["laenge", "Länge"], ["bund", "Bund"]]) if (t[k]) z.push(`${n}: ${t[k]}`);
+  for (const [k, n] of [["kragen", "Kragen"], ["aermel", "Ärmel"], ["schnitt", "Hosenschnitt"], ["weite", "Weite"], ["laenge", "Länge"], ["bund", "Bund"]]) if (t[k]) z.push(`${n}: ${t[k]}`);
   if (t.stil?.length) z.push("Stil: " + t.stil.join(", "));
   if (mitSaison) z.push("Saison: " + (t.saison?.length ? t.saison : saisonVorschlag(t.art, t.gruppe, t.material)).join(", "));
   if (t.notiz) z.push("Notiz: " + ohneUmbruch(t.notiz));
@@ -590,7 +590,7 @@ export function chatgptPanel(items, stil, frage, kachel) {
   let zusammenVorher = null;
   const schritt1 = kleiderschrankSchritt(items, stil, () => { schrank.open = false; stand1.textContent = "✓ aktuell"; }, {
     anfrage: () => anfrageText(frage, cleanText(freitext.value), stil),
-    nachKopieren: info => { m.anfrageFuer = schluessel(); stand2(); m.jetzt = info; jetztZeichnen(); s2.auf(false); s3.auf(true); s3.d.scrollIntoView({ block: "start" }); },
+    nachKopieren: info => { m.anfrageFuer = schluessel(); m.mitEins = true; stand2(); m.jetzt = info; jetztZeichnen(); s2.auf(false); s3.auf(true); s3.d.scrollIntoView({ block: "start" }); },
     stand: v => {
       const zusammen = v.nie || !v.gleich;
       if (zusammen) { schritt1.felderPlatz.append(felder); titel1.textContent = "1. Kleiderschrank und Frage an den Chat geben"; stand1.textContent = ""; if (zusammenVorher !== true) schrank.open = true; }
@@ -622,12 +622,18 @@ export function chatgptPanel(items, stil, frage, kachel) {
   const felderHeim = el("div", {}, felder);
   const s2 = schritt(2, k ? "2. Nach einer Packliste fragen" : frage.teil ? "2. Fragen: Was passt dazu?" : "2. Nach Outfits fragen",
     felderHeim, el("div", { class: "actions" }, knopfAnfrage), kopierBox);
-  const stand2 = () => { s2.stand.textContent = m.anfrageFuer === schluessel() ? "✓ kopiert" : m.anfrageFuer ? "neu kopieren" : ""; };
+  // Ging die Frage schon mit Schritt 1 an den Chat (seit 0.41, iPhone-Test: „✓ kopiert“ sah aus, als hätte sie Schritt 2 schon gemacht),
+  // sagt Schritt 2 das ausdrücklich; neu fragen braucht es erst, wenn sich oben etwas ändert
+  const mitEinsHinweis = el("p", { class: "hint", hidden: true }, "Deine Frage ist schon mit Schritt 1 an den Chat gegangen. Hier fragst du nur neu, wenn du oben etwas änderst.");
+  const stand2 = () => { const aktuell = m.anfrageFuer === schluessel();
+    s2.stand.textContent = aktuell ? (m.mitEins ? "✓ ging mit Schritt 1 mit" : "✓ kopiert") : m.anfrageFuer ? "neu kopieren" : "";
+    mitEinsHinweis.hidden = !(aktuell && m.mitEins); };
+  s2.d.querySelector("summary")?.after(mitEinsHinweis);
   freitext.oninput = () => { m.zusatz = freitext.value; stand2(); };
   knopfAnfrage.onclick = async () => {
     const text = anfrageText(frage, cleanText(freitext.value), stil);
     if (!await kopieren(text)) { vonHand(kopierBox, text); return; }
-    fill(kopierBox); m.anfrageFuer = schluessel(); stand2();
+    fill(kopierBox); m.anfrageFuer = schluessel(); m.mitEins = false; stand2();
     // Ohne aktuellen Kleiderschrank im Chat rät die KI oder nennt alte Nummern. Dann bleibt Schritt 2 offen, damit der Hinweis zu sehen ist.
     const v = schritt1.zustand();
     if (v.nie) { fill(kopierBox, el("p", { class: "hint" }, "⚠️ Anfrage kopiert. Dein Chat kennt deinen Kleiderschrank aber noch nicht: Gib ihn zuerst (Schritt 1), dann die Anfrage in denselben Chat.")); schrank.open = true; return; }
@@ -716,7 +722,7 @@ export function chatgptPanel(items, stil, frage, kachel) {
     s3.stand.textContent = outfits.length ? `✓ ${outfits.length} ${outfits.length === 1 ? "Outfit" : "Outfits"}` : "✓ eingefügt";
     // Koffer packen (seit 0.28): alle Teile aus der Antwort mit einem Tippen als Packliste übernehmen (nur, was noch im Kleiderschrank ist),
     // dazu die Tage („Tag 1: …“). Was schon abgehakt war und wieder dabei ist, bleibt abgehakt (koffer.js).
-    let uebernahme = null;
+    let uebernahme = null, uebernahmeLeiste = null;
     if (k && frage.uebernehmen) {
       // Seit 0.31 (Durchsicht 19.11.2026) auch ohne Teile, die sie verkaufen will oder als 🚫 markiert hat: Die kommen sonst in keinen
       // Vorschlag, also auch nicht in den Koffer. Der Chat kennt sie evtl. noch aus einem alten Stand. Die Tage verlieren sie in koffer.js.
@@ -727,9 +733,11 @@ export function chatgptPanel(items, stil, frage, kachel) {
       if (nrs.length) {
         const knopf = el("button", { type: "button", class: "btn primary" }, `🧳 ${nrs.length === 1 ? "1 Teil" : nrs.length + " Teile"} als Packliste übernehmen`);
         knopf.onclick = () => frage.uebernehmen(nrs, tage);
-        uebernahme = el("div", { class: "panel hinweis" }, el("p", {}, "Die Antwort als deine Packliste übernehmen? Deine bisherige Liste wird ersetzt, abgehakte Teile bleiben abgehakt."),
-          draussen.length ? el("p", { class: "hint" }, `${draussen.map(t => "Nr. " + nrText(t.nr)).join(", ")} ${draussen.length === 1 ? "kommt" : "kommen"} nicht mit (beim Verkaufen, verliehen oder als „🚫 Ziehe ich nicht an“ markiert).`) : null,
-          el("div", { class: "actions" }, knopf));
+        // Der Knopf steht seit 0.41 in einer festen Leiste unten am Bildschirm (iPhone-Test: zwischen dem langen Text schwer zu finden),
+        // solange die Antwort zu sehen ist; oben bleibt nur der Hinweis
+        uebernahme = el("div", { class: "panel hinweis" }, el("p", {}, "Die Antwort als deine Packliste übernehmen? Deine bisherige Liste wird ersetzt, abgehakte Teile bleiben abgehakt. Der Knopf dafür steht unten."),
+          draussen.length ? el("p", { class: "hint" }, `${draussen.map(t => "Nr. " + nrText(t.nr)).join(", ")} ${draussen.length === 1 ? "kommt" : "kommen"} nicht mit (beim Verkaufen, verliehen oder als „🚫 Ziehe ich nicht an“ markiert).`) : null);
+        uebernahmeLeiste = el("div", { class: "actions fest-unten fest-uebernehmen" }, knopf);
       }
     }
     fill(ergebnis, uebernahme,
@@ -754,7 +762,7 @@ export function chatgptPanel(items, stil, frage, kachel) {
           g.kaufideen.length ? el("div", { class: "kaufidee" }, ...g.kaufideen.map(k => el("p", {}, "🛍 Kaufidee: " + k))) : null,
           rest ? textKlappe(i, o ? "Erklärung und Styling-Tipps" : zeilen[0].replace(/^[^\p{L}\d]+/u, "").slice(0, 50) + (zeilen[0].length > 50 ? " …" : ""), rest) : null,
           o && teile.length ? el("div", { class: "actions" }, speichernKnopf(teile, o.titel, g.text, "chat")) : null);
-      }));
+      }), uebernahmeLeiste);
     // Beim Koffer bleibt Schritt 4 zu: Dort kommt erst „als Packliste übernehmen“, das Bild ist ein Extra
     if (weiter) { s3.auf(false); if (!k && outfits.some(o => o.teile.length)) s4.auf(true); }
   };

@@ -2,9 +2,9 @@
 // zum Kopieren, dazu das Foto zum Sichern. Wie „Für Vinted“ bei der Kleidung (vinted.js): Keine dieser Plattformen lässt eine fremde
 // App Artikel einstellen, darum macht die App den Text fertig und sie stellt selbst ein. Nur ihre eigenen Angaben, nichts dazuerfunden;
 // die Notiz kommt nicht hinein (die ist privat). Texte nur als Text (value/textContent).
-import { el, fill, toast, fehlerToast, field, choice, mitInfo, markenFeld, merkeMarken, mobil, tabelle } from "./ui.js?v=21";
+import { el, fill, toast, fehlerToast, field, choice, mitInfo, markenFeld, merkeMarken, mobil, tabelle } from "./ui.js?v=22";
 import { getDingFoto, dingNrText } from "./speicher.js?v=12";
-import { kopieren, vonHand, bilderWeitergeben } from "./chatgpt.js?v=26";
+import { kopieren, vonHand, bilderWeitergeben } from "./chatgpt.js?v=27";
 
 // Titel-Längen: eBay erlaubt 80 Zeichen; bei Vinted und Kleinanzeigen nennen Ratgeber etwa 50 bzw. 65 (nicht offiziell bestätigt)
 const TITEL_MAX = tabelle({ Vinted: 50, Kleinanzeigen: 65, eBay: 80 });

@@ -9,7 +9,7 @@
 // Sie bleiben mit Nummer gespeichert (Nummern werden ohnehin nie neu vergeben) und kommen mit kleinem Foto in die Sicherung,
 // damit die Übersicht erhalten bleibt. Die App schickt nichts an eine Plattform; Einstellen und Verkaufen macht sie selbst dort.
 // Texte nur als Text (textContent/value), nie per innerHTML.
-import { el, fill, toast, fehlerToast, field, choice, datumText, clean } from "./ui.js?v=21";
+import { el, fill, toast, fehlerToast, field, choice, datumText, clean } from "./ui.js?v=22";
 import { updateItem, nrText } from "./speicher.js?v=12";
 
 export const ZUM_VERKAUF = "zumVerkauf", EINGESTELLT = "eingestellt", VERKAUFT = "verkauft";

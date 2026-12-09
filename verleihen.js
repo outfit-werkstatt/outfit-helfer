@@ -5,8 +5,8 @@
 // Verliehene Kleidung kommt in keine Vorschläge und keinen Koffer (regeln.js kandidaten); der Chat erfährt es über
 // „Nur die Änderungen“ als „gerade verliehen“ bzw. „wieder da“ (chatgpt.js), ohne dass Fotos neu hochgeladen werden müssen.
 // Namen sind eingetippt: nur per textContent/value, nie per innerHTML.
-import { el, fill, toast, fehlerToast, field, clean, datumText } from "./ui.js?v=21";
-import { weichAendern } from "./bewegung.js?v=2";
+import { el, fill, toast, fehlerToast, field, clean, datumText } from "./ui.js?v=22";
+import { weichAendern } from "./bewegung.js?v=3";
 
 export const MAX_AN = 40, MAX_VERLAUF = 20;
 const TAG = 24 * 3600 * 1000;

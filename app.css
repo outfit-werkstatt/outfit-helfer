@@ -98,6 +98,27 @@ details.klappt-auf > :not(summary){animation:klappe-auf .28s ease-out}
 .stufe[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;box-shadow:var(--schatten)}
 .stufe:active{transform:scale(.96)}
 .verkauf-stand{margin:0 0 8px;font-size:.95rem}
+/* Koffer (seit 0.41): „Als Packliste übernehmen“ fest unten, solange die Chat-Antwort zu sehen ist; steht nicht in einem Kasten,
+   darum mit eigenem Rand statt der breiten Ränder von .fest-unten */
+.actions.fest-uebernehmen{margin:14px 0 0;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--schatten)}
+.reise-stand{color:var(--muted)}
+/* Nach unten ziehen zum Aktualisieren (seit 0.41, bewegung.js): Kreis mit ↻ unter der Uhrzeit, rosé ab genug Weg, dreht beim Laden */
+.zieh-kreis{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 4px);width:38px;height:38px;margin-left:-19px;border-radius:50%;z-index:44;
+  display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);box-shadow:var(--schatten);color:var(--muted);
+  opacity:0;pointer-events:none;transition:opacity .2s,background .2s,color .2s}
+.zieh-kreis:not(.dreht){transition:opacity .2s,background .2s,color .2s,transform .25s ease-out}
+.zieh-kreis.zieht{transition:none}
+.zieh-zeichen{font-size:1.2rem;line-height:1;font-weight:700}
+.zieh-kreis.genug{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+@keyframes zieh-dreh{to{transform:rotate(360deg)}}
+.zieh-kreis.dreht .zieh-zeichen{animation:zieh-dreh .6s linear infinite}
+@media (prefers-reduced-motion:reduce){.zieh-kreis.dreht .zieh-zeichen{animation:none}}
+/* Reise (seit 0.41): To-dos und Reiseplan (reiseplan.js) */
+.todo-gruppe,.plan-tag{margin-top:14px}
+.todo-gruppe .extra-neu,.plan-tag .extra-neu{margin-top:6px}
+.plan-punkt > span{flex:1;padding:8px 0;overflow-wrap:anywhere}
+.karte-link{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--chip);text-decoration:none;font-size:1.05rem}
+.plan-tag-weg{margin-left:auto;font-size:.82rem;font-weight:400}
 /* Verleihen (seit 0.40): „✓ Zurückbekommen“ trägt heute ein, darunter klein der Weg für einen anderen Tag */
 .verleih-anders{display:block;padding:10px 0 4px;font-size:.88rem;font-weight:400}
 /* „Angaben ändern“ (seit 0.40): „Abbrechen | Speichern“ bleibt unten am Bildschirm stehen, solange das Formular zu sehen ist */

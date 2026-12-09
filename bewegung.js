@@ -89,7 +89,8 @@ export function ankerHalten(box, anker, rahmen) {
   const neu = box.querySelector(`[data-anker="${anker.name}"]`);
   if (!neu) return;
   rahmen.scrollTop += neu.getBoundingClientRect().top - anker.oben;
-  if (!anker.frisch || ruhig()) return;
+  // data-anker-ruhig (seit 0.41, z. B. Koffer, To-dos): nur an der Stelle halten, ohne Aufklappen und Leuchten bei jedem Häkchen
+  if (!anker.frisch || ruhig() || neu.hasAttribute("data-anker-ruhig")) return;
   hoeheGleiten(neu, anker.hoehe);
   neu.classList.remove("leuchtet"); void neu.offsetWidth; neu.classList.add("leuchtet");
   const weg = e => { if (e.target === neu && e.animationName === "leuchten") { neu.classList.remove("leuchtet"); neu.removeEventListener("animationend", weg); } };
@@ -114,6 +115,43 @@ export function mindestHoeheFrei(box) {
   if (!ruhig() && inhalt && alt > inhalt + 2) box.animate([{ minHeight: alt + "px" }, { minHeight: inhalt + "px" }], { duration: 350, easing: "cubic-bezier(.3,.75,.25,1)" });
   box.style.minHeight = "";
 }
+/* ---------- 7. Nach unten ziehen zum Aktualisieren (seit 0.41, Wunsch iPhone-Test: „einfach fürs Gefühl“) ----------
+   Ganz oben weiter nach unten ziehen: Ein Kreis mit ↻ kommt herein und dreht sich mit; ab ZIEHEN_GENUG Pixeln heißt Loslassen
+   „aktualisieren“ (aktualisieren() von schrank.js: auf der Startseite die App neu laden, sonst die Ansicht neu zeichnen).
+   Nicht beim Tippen in ein Feld und nicht, solange die Seite gesperrt ist (z. B. großes Foto, Tour). Passive Zuhörer: Das Scrollen
+   selbst bleibt unberührt, der Kreis zeigt nur, wie weit gezogen ist. */
+const ZIEHEN_GENUG = 70;
+export function ziehenEinrichten(rahmen, aktualisieren) {
+  const kreis = el0("div", "zieh-kreis"), zeichen = el0("span", "zieh-zeichen");
+  zeichen.textContent = "↻"; kreis.append(zeichen); kreis.setAttribute("aria-hidden", "true");
+  document.body.append(kreis);
+  let start = null, weit = 0, laeuft = false;
+  const zeigen = w => {
+    const t = Math.min(w, 110) * 0.6;
+    kreis.style.transform = `translateY(${t}px)`; kreis.style.opacity = String(Math.min(1, w / ZIEHEN_GENUG));
+    zeichen.style.transform = `rotate(${Math.round(w * 3)}deg)`; kreis.classList.toggle("genug", w >= ZIEHEN_GENUG);
+  };
+  const zurueck = () => { kreis.classList.remove("genug", "dreht", "zieht"); kreis.style.transform = ""; kreis.style.opacity = "0"; zeichen.style.transform = ""; };
+  const gesperrt = () => laeuft || document.body.classList.contains("ohne-scroll") || document.querySelector(".tour")
+    || !!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select");
+  rahmen.addEventListener("touchstart", e => { start = rahmen.scrollTop <= 0 && e.touches.length === 1 && !gesperrt() ? e.touches[0].clientY : null; weit = 0; }, { passive: true });
+  rahmen.addEventListener("touchmove", e => {
+    if (start === null) return;
+    weit = e.touches[0].clientY - start;
+    if (weit <= 0 || rahmen.scrollTop > 0) { if (weit < -5) start = null; zeigen(0); return; }
+    kreis.classList.add("zieht"); zeigen(weit);
+  }, { passive: true });
+  rahmen.addEventListener("touchend", async () => {
+    if (start === null) return;
+    start = null;
+    kreis.classList.remove("zieht");
+    if (weit < ZIEHEN_GENUG) return zurueck();
+    laeuft = true; kreis.classList.remove("zieht"); kreis.classList.add("dreht");
+    try { await Promise.all([aktualisieren(), new Promise(r => setTimeout(r, 450))]); } catch (e) { console.error(e); }
+    laeuft = false; zurueck();
+  }, { passive: true });
+}
+const el0 = (tag, klasse) => { const e = document.createElement(tag); e.className = klasse; return e; };
 // Inhalt eines Bereichs austauschen und die Höhe weich mitgehen lassen
 export function weichAendern(e, aendern) {
   const von = e.isConnected ? e.getBoundingClientRect().height : 0;

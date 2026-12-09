@@ -3,11 +3,11 @@
 // Nur Kleidung: Der Haushalt hat bewusst keine KI (Entscheidung 19.11.2026). Verglichen wird der Bild-Abdruck der KI (Vektor, wie beim
 // Doppel-Hinweis) mit allen Teilen im Kleiderschrank, ohne Papierkorb und ohne verkaufte. Das Foto wird nicht gespeichert und
 // verlässt das Handy nicht. Texte nur per textContent/DOM.
-import { el, fill, toast, fehlerToast, mitInfo, beschreibung, zeigeGross } from "./ui.js?v=21";
+import { el, fill, toast, fehlerToast, mitInfo, beschreibung, zeigeGross } from "./ui.js?v=22";
 import { nrText } from "./speicher.js?v=12";
 import { loadImage, alsJpg, recognize } from "./ki.js?v=9";
 import { kiAnfordern } from "./ki-start.js?v=2";
-import { istVerkauft } from "./verkauf.js?v=8";
+import { istVerkauft } from "./verkauf.js?v=9";
 
 // Grenzen für die Ähnlichkeit der Bild-Abdrücke (1 = gleiches Foto). Gemessen 19.11.2026 an 43 Herren-Fotos (903 Paare verschiedener
 // Teile): gleiche Art und ähnlich aussehend 0,92–0,965 (helle Jeans untereinander, zwei Air-Force-Sneaker; 20 von 120 Paaren gleicher Art
