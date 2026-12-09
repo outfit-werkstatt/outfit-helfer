@@ -116,25 +116,37 @@ export function mindestHoeheFrei(box) {
   box.style.minHeight = "";
 }
 /* ---------- 7. Nach unten ziehen zum Aktualisieren (seit 0.41, Wunsch iPhone-Test: „einfach fürs Gefühl“) ----------
-   Ganz oben weiter nach unten ziehen: Ein Kreis mit ↻ kommt herein und dreht sich mit; ab ZIEHEN_GENUG Pixeln heißt Loslassen
-   „aktualisieren“ (aktualisieren() von schrank.js: auf der Startseite die App neu laden, sonst die Ansicht neu zeichnen).
+   Ganz oben weiter nach unten ziehen: Ein Kreis mit ↻ erscheint und dreht sich mit; ab ZIEHEN_GENUG Pixeln wird er rosé, und Loslassen
+   heißt „aktualisieren“ (aktualisieren() von schrank.js: auf der Startseite die App neu laden, sonst die Ansicht neu zeichnen).
+   Seit 0.42 (iPhone-Test: der Kreis lag über „Outfit-Helfer“): Er sitzt nur im freien Platz, den das iPhone beim Ziehen über dem Inhalt
+   aufmacht (der Inhalt rutscht dabei nach unten, scrollTop wird negativ), erst wenn er dort hineinpasst, und beim Loslassen gleitet er
+   sofort nach oben weg, statt stehen zu bleiben, während die Seite zurückspringt.
    Nicht beim Tippen in ein Feld und nicht, solange die Seite gesperrt ist (z. B. großes Foto, Tour). Passive Zuhörer: Das Scrollen
-   selbst bleibt unberührt, der Kreis zeigt nur, wie weit gezogen ist. */
-const ZIEHEN_GENUG = 70;
+   selbst bleibt unberührt. */
+const ZIEHEN_GENUG = 70, KREIS = 38;
 export function ziehenEinrichten(rahmen, aktualisieren) {
   const kreis = el0("div", "zieh-kreis"), zeichen = el0("span", "zieh-zeichen");
   zeichen.textContent = "↻"; kreis.append(zeichen); kreis.setAttribute("aria-hidden", "true");
   document.body.append(kreis);
-  let start = null, weit = 0, laeuft = false;
+  let start = null, weit = 0, laeuft = false, oben = 0;
+  // oben = Abstand vom Rand des Rahmens bis zum Inhalt in Ruhe (Platz unter der Uhrzeit), beim Antippen gemessen
+  const randOben = () => { const m = rahmen.firstElementChild; return m ? Math.max(0, m.getBoundingClientRect().top - rahmen.getBoundingClientRect().top + rahmen.scrollTop) : 0; };
+  const uhr = () => parseFloat(getComputedStyle(document.body, "::before").height) || 0;
   const zeigen = w => {
-    const t = Math.min(w, 110) * 0.6;
-    kreis.style.transform = `translateY(${t}px)`; kreis.style.opacity = String(Math.min(1, w / ZIEHEN_GENUG));
+    // Freier Platz: was das iPhone aufzieht; ohne dieses Nachfedern (z. B. andere Handys) ein ruhiger Ersatz aus dem Fingerweg
+    const frei = Math.max(0, -rahmen.scrollTop) || (w > 0 ? w * 0.5 : 0);
+    const band = oben - uhr() + frei; // Höhe zwischen Uhrzeit-Streifen und Inhalt
+    const passt = Math.max(0, Math.min(1, (band - KREIS - 6) / 14));
+    kreis.style.transform = `translateY(${Math.max(0, (band - KREIS) / 2)}px)`; kreis.style.opacity = String(passt);
     zeichen.style.transform = `rotate(${Math.round(w * 3)}deg)`; kreis.classList.toggle("genug", w >= ZIEHEN_GENUG);
   };
-  const zurueck = () => { kreis.classList.remove("genug", "dreht", "zieht"); kreis.style.transform = ""; kreis.style.opacity = "0"; zeichen.style.transform = ""; };
+  const weg = () => { kreis.classList.remove("zieht"); kreis.style.transform = "translateY(-20px)"; kreis.style.opacity = "0"; setTimeout(() => kreis.classList.remove("genug"), 250); };
   const gesperrt = () => laeuft || document.body.classList.contains("ohne-scroll") || document.querySelector(".tour")
     || !!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select");
-  rahmen.addEventListener("touchstart", e => { start = rahmen.scrollTop <= 0 && e.touches.length === 1 && !gesperrt() ? e.touches[0].clientY : null; weit = 0; }, { passive: true });
+  rahmen.addEventListener("touchstart", e => {
+    start = rahmen.scrollTop <= 0 && e.touches.length === 1 && !gesperrt() ? e.touches[0].clientY : null; weit = 0;
+    if (start !== null) oben = randOben();
+  }, { passive: true });
   rahmen.addEventListener("touchmove", e => {
     if (start === null) return;
     weit = e.touches[0].clientY - start;
@@ -144,14 +156,14 @@ export function ziehenEinrichten(rahmen, aktualisieren) {
   rahmen.addEventListener("touchend", async () => {
     if (start === null) return;
     start = null;
-    kreis.classList.remove("zieht");
-    if (weit < ZIEHEN_GENUG) return zurueck();
-    laeuft = true; kreis.classList.remove("zieht"); kreis.classList.add("dreht");
-    try { await Promise.all([aktualisieren(), new Promise(r => setTimeout(r, 450))]); } catch (e) { console.error(e); }
-    laeuft = false; zurueck();
+    const genug = weit >= ZIEHEN_GENUG;
+    weg(); // gleitet sofort mit der Seite nach oben weg
+    if (!genug) return;
+    laeuft = true;
+    try { await aktualisieren(); } catch (e) { console.error(e); }
+    laeuft = false;
   }, { passive: true });
-}
-const el0 = (tag, klasse) => { const e = document.createElement(tag); e.className = klasse; return e; };
+}const el0 = (tag, klasse) => { const e = document.createElement(tag); e.className = klasse; return e; };
 // Inhalt eines Bereichs austauschen und die Höhe weich mitgehen lassen
 export function weichAendern(e, aendern) {
   const von = e.isConnected ? e.getBoundingClientRect().height : 0;

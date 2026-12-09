@@ -36,7 +36,8 @@ html,body{height:100%;overflow:hidden}
 body.ohne-scroll #rahmen{overflow:hidden}
 main{max-width:760px;margin:0 auto;padding:max(20px,calc(env(safe-area-inset-top) + 12px)) 16px 80px}
 body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--bg);z-index:45;pointer-events:none}
-h1{font:italic 400 1.6rem/1.2 var(--titel);color:var(--haupt);margin:0}
+/* Titel oben gerade statt kursiv (seit 0.42, iPhone-Test: der kursive Schriftzug wirkte neben dem Logo schief), wie „Kleiderschrank“ */
+h1{font:700 1.5rem/1.2 var(--titel);color:var(--haupt);margin:0}
 h2{font-family:var(--titel);font-size:1.25rem;color:var(--haupt);margin:24px 0 10px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--schatten)}
 /* Abstand zwischen einer Knopf-Reihe und der Karte darunter (z. B. „Was passt dazu?“ über den Angaben, seit 0.21) */
@@ -102,17 +103,14 @@ details.klappt-auf > :not(summary){animation:klappe-auf .28s ease-out}
    darum mit eigenem Rand statt der breiten Ränder von .fest-unten */
 .actions.fest-uebernehmen{margin:14px 0 0;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--schatten)}
 .reise-stand{color:var(--muted)}
-/* Nach unten ziehen zum Aktualisieren (seit 0.41, bewegung.js): Kreis mit ↻ unter der Uhrzeit, rosé ab genug Weg, dreht beim Laden */
-.zieh-kreis{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 4px);width:38px;height:38px;margin-left:-19px;border-radius:50%;z-index:44;
+/* Nach unten ziehen zum Aktualisieren (seit 0.41, bewegung.js): Kreis mit ↻ direkt unter der Uhrzeit, seit 0.42 nur im freien Platz über
+   dem Inhalt (bewegung.js rechnet ihn aus) und beim Loslassen gleich weg; rosé ab genug Weg */
+.zieh-kreis{position:fixed;left:50%;top:env(safe-area-inset-top);width:38px;height:38px;margin-left:-19px;border-radius:50%;z-index:44;
   display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);box-shadow:var(--schatten);color:var(--muted);
-  opacity:0;pointer-events:none;transition:opacity .2s,background .2s,color .2s}
-.zieh-kreis:not(.dreht){transition:opacity .2s,background .2s,color .2s,transform .25s ease-out}
-.zieh-kreis.zieht{transition:none}
+  opacity:0;pointer-events:none;transition:opacity .2s,background .2s,color .2s,transform .25s ease-out}
+.zieh-kreis.zieht{transition:background .2s,color .2s}
 .zieh-zeichen{font-size:1.2rem;line-height:1;font-weight:700}
 .zieh-kreis.genug{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-@keyframes zieh-dreh{to{transform:rotate(360deg)}}
-.zieh-kreis.dreht .zieh-zeichen{animation:zieh-dreh .6s linear infinite}
-@media (prefers-reduced-motion:reduce){.zieh-kreis.dreht .zieh-zeichen{animation:none}}
 /* Reise (seit 0.41): To-dos und Reiseplan (reiseplan.js) */
 .todo-gruppe,.plan-tag{margin-top:14px}
 .todo-gruppe .extra-neu,.plan-tag .extra-neu{margin-top:6px}

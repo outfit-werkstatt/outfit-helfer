@@ -11,8 +11,8 @@ import { loadImage, alsJpg } from "./ki.js?v=9";
 import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, verkaufKurz, verkaufZeichen, imVerkauf, istVerkauft, VERKAUF_STUFEN,
   EINGESTELLT } from "./verkauf.js?v=9";
 import { renderDingText, DETAILS } from "./ding-text.js?v=5";
-import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=4";
-import { gleiten, festeAnordnung } from "./bewegung.js?v=3";
+import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=5";
+import { gleiten, festeAnordnung } from "./bewegung.js?v=4";
 
 // Als Knöpfe nur die häufigsten, der Rest unter „Andere …“ (sonst ist jede Karte bei „Noch ergänzen“ sehr lang).
 // Seit 0.34 (Wunsch 23.11.2026): „Bücher & Medien“ aufgeteilt in „Bücher“, „Musik“ und „Filme & Videospiele“, dazu „Instrumente“.
