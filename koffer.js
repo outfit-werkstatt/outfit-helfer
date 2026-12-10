@@ -10,7 +10,7 @@ import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, 
 import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=27";
 import { miniKachel } from "./passt.js?v=34";
 import { stilAktuell } from "./stil.js?v=23";
-import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen } from "./reiseplan.js?v=2";
+import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen, klappe } from "./reiseplan.js?v=3";
 
 const WASCHEN = "Ich kann waschen", HAND = "Nur Handgepäck";
 let popNr = null; // Nummer des gerade abgehakten Teils (ploppt beim nächsten Zeichnen kurz auf, seit 0.37)
@@ -34,7 +34,7 @@ const leer = () => ({ eingaben: { tage: null, temperatur: null, wetter: [], anla
   todos: [], orte: [], ziel: null }); // seit 0.41 To-dos und Reiseziel, seit 0.43 „Orte & Ideen“ statt Tagesplan (reiseplan.js)
 let reisen = null;           // [{ id, name, erstellt, geaendert, ...wie leer() }] aus meta „reisen“, beim ersten Öffnen geladen
 let aendern = false;         // „✏️ Teile ändern“ ist an (pro Sitzung)
-let reiseOffen = false, tageOffen = false, chatOffen = false;
+let reiseOffen = false, chatOffen = false;
 const neueId = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const ID = /^r[a-z0-9]{1,40}$/;
 // Eine Reise ohne Namen, ohne Angaben und ohne Packliste (z. B. „＋ Neue Reise“ angetippt und gleich wieder zurück) zählt nicht
@@ -110,7 +110,7 @@ function neueReise() {
   if (reisen.filter(r => !leerReise(r)).length >= MAX_REISEN) { toast(`Höchstens ${MAX_REISEN} Reisen. Lösch zuerst eine alte.`); return null; }
   const jetzt = new Date().toISOString(), r = { id: neueId(), name: null, erstellt: jetzt, geaendert: jetzt, ...leer() };
   reisen.unshift(r);
-  aendern = false; reiseOffen = false; tageOffen = false; chatOffen = false;
+  aendern = false; reiseOffen = false; chatOffen = false;
   return r;
 }
 
@@ -274,8 +274,8 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const fuellung = el("div", {}); fuellung.style.width = `${gesamt ? Math.round(100 * zahl / gesamt) : 0}%`;
   const balken = el("div", { class: "bar" }, fuellung);
   // data-anker-ruhig (seit 0.41): Beim Abhaken bleibt die Liste an ihrer Stelle, ohne Leuchten
-  const liste = el("div", { class: "panel", "data-anker": "liste", "data-anker-ruhig": "" },
-    el("div", { class: "koffer-stand" }, el("strong", {}, "Packliste"), el("span", {}, `${zahl} von ${gesamt} eingepackt`)), balken,
+  // Seit 0.46 als Klappe (reiseplan.js klappe), Zahl „eingepackt von allen“ in der Überschrift
+  const liste = klappe("liste", true, "🧳 Packliste", `${zahl} von ${gesamt}`, el("div", { class: "panel" }, balken,
     el("p", { class: "hint" }, aendern ? "Tippe ein Teil an, um es herauszunehmen, oder ein Teil bei „Dazu nehmen“, um es einzupacken."
       : `Tippe ein Teil an, wenn es im Koffer ist.${koffer.quelle === "chat" ? " Diese Liste stammt aus deiner Chat-Antwort." : ""}`),
     // Mit Knopf gleich hier (seit 0.31, Durchsicht 19.11.2026): Vorher hieß es „oben … dort“, aber „Deine Reise“ steht unten und ist eingeklappt
@@ -288,7 +288,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     teile.some(t => t.verliehen) ? el("p", { class: "hint" }, `🤝 ${teile.filter(t => t.verliehen).map(t => `Nr. ${nrText(t.nr)} (an ${t.verliehen.an})`).join(", ")} ${teile.filter(t => t.verliehen).length === 1 ? "ist" : "sind"} gerade verliehen.`) : null,
     ...koffer.luecken.map(x => el("p", { class: "hint" }, "⚠️ " + x)),
     ...gruppen,
-    el("div", { class: "actions" }, aendernKnopf));
+    el("div", { class: "actions" }, aendernKnopf)));
 
   // --- Outfit pro Tag (aus der Chat-Antwort, sonst von der App aus genau diesen Teilen) ---
   // Tage aus dem Chat: Teile, die nicht mehr im Koffer sind (z. B. inzwischen im Papierkorb), fallen nur aus ihrem Tag heraus (seit 0.31;
@@ -296,14 +296,13 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const imKoffer = new Set(teile.map(t => t.nr));
   const ausChat = (koffer.tage || []).map(d => ({ titel: d.titel, nrs: d.nrs.filter(n => imKoffer.has(n)) })).filter(d => d.nrs.length);
   const plan = ausChat.length ? ausChat : tageVon(teile, e, mitStil).map(d => ({ titel: `Tag ${d.tag} · ${d.anlass}`, nrs: d.nrs }));
-  const tage = plan.length ? el("details", { class: "klappe" }, el("summary", {}, el("span", {}, "👗 Outfit pro Tag"), el("span", { class: "klappe-zahl" }, String(plan.length))),
+  const tage = plan.length ? klappe("tage", false, "👗 Outfit pro Tag", String(plan.length),
     ...plan.map(d => {
       const ts = d.nrs.map(n => teile.find(t => t.nr === n)).filter(Boolean);
       return el("div", { class: "panel kombi" }, el("div", { class: "kombi-titel" }, d.titel),
         el("div", { class: "kombi-nummern" }, ts.map(t => `Nr. ${nrText(t.nr)}`).join(" + ")),
         el("div", { class: "kombi-teile" }, ...ts.map(t => miniKachel(t, bild, oeffnen))));
     })) : null;
-  if (tage) { tage.open = tageOffen; tage.ontoggle = () => { tageOffen = tage.open; }; }
 
   // --- Außerdem einpacken (nicht im Kleiderschrank) ---
   const extraListe = el("div", { class: "extra-liste" }, ...extras.map((x, i) => {
@@ -337,11 +336,12 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     koffer.extras = [...extras, { text, gepackt: false, menge: null, selbst: false, eigen: true }]; speichern(koffer); neuZeichnen();
   };
   neuText.onkeydown = ev => { if (ev.key === "Enter") neuKnopf.click(); };
-  const sonstiges = el("div", { class: "panel", "data-anker": "extras", "data-anker-ruhig": "" }, el("strong", {}, "Außerdem einpacken"),
-    el("p", { class: "hint" }, "Was nicht im Kleiderschrank ist. Eigene Einträge kannst du dazuschreiben."),
-    extraListe, el("div", { class: "extra-neu" }, neuText, neuKnopf));
+  const sonstiges = klappe("extras", true, "🧴 Außerdem einpacken", extras.length ? `${extras.filter(x => x.gepackt).length} von ${extras.length}` : null,
+    el("div", { class: "panel" }, el("p", { class: "hint" }, "Was nicht im Kleiderschrank ist. Eigene Einträge kannst du dazuschreiben."),
+      extraListe, el("div", { class: "extra-neu" }, neuText, neuKnopf)));
 
-  const tipps = koffer.tipps.length ? el("div", { class: "panel" }, el("strong", {}, "Tipps"), el("ul", { class: "tipps" }, ...koffer.tipps.map(x => el("li", {}, x)))) : null;
+  const tipps = koffer.tipps.length ? klappe("tipps", false, "💡 Tipps", String(koffer.tipps.length),
+    el("div", { class: "panel" }, el("ul", { class: "tipps" }, ...koffer.tipps.map(x => el("li", {}, x))))) : null;
   fill(box, kopfEl, liste, tage, sonstiges, todoEl, planEl, tipps, reise, chatTeil, unten);
 }
 

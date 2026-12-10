@@ -13,11 +13,11 @@ import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=23";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
 import { kleiderschrankSchritt } from "./chatgpt.js?v=27";
 import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=9";
-import { reisenPruefen } from "./koffer.js?v=14";
-import { dingPruefen } from "./haushalt.js?v=12";
-import { kistenPruefen } from "./umzug.js?v=12";
+import { reisenPruefen } from "./koffer.js?v=15";
+import { dingPruefen } from "./haushalt.js?v=13";
+import { kistenPruefen } from "./umzug.js?v=13";
 import { wunschPruefen } from "./wunsch.js?v=2";
-import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=5";
+import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=6";
 
 const APP = "Outfit-Helfer", FORMAT = 1, TAG = 24 * 3600 * 1000, ERINNERN_TAGE = 14, ERINNERN_NEU = 6;
 // Verkaufte Teile kommen erst nach so vielen Tagen nur noch mit kleinem Foto in die Sicherung (vorher kann noch etwas zurückkommen)

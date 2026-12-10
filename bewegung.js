@@ -42,9 +42,10 @@ export function bewegungEinrichten() {
     letzterTipp = { el: e.target, zeit: Date.now() };
     // Klappe wird gleich aufgehen → Inhalt weich einblenden
     const summary = e.target.closest?.("summary");
-    if (summary && summary.parentElement?.tagName === "DETAILS" && !summary.parentElement.open && !e.target.closest(".info-knopf")) {
+    if (summary && summary.parentElement?.tagName === "DETAILS" && !e.target.closest(".info-knopf")) {
       const d = summary.parentElement;
-      d.classList.add("klappt-auf"); setTimeout(() => d.classList.remove("klappt-auf"), 450);
+      if (!d.open) { d.classList.add("klappt-auf"); setTimeout(() => d.classList.remove("klappt-auf"), 450); }
+      klappeHalten(summary);
     }
     // Auswahl-Knopf kurz aufploppen lassen
     const chip = e.target.closest?.(".chip");
@@ -61,6 +62,34 @@ export function bewegungEinrichten() {
   }).observe(document.body, { childList: true, subtree: true });
 }
 let letzterChip = null; // { el, text, bis }: zuletzt angetippter Auswahl-Knopf (für das Neuzeichnen)
+
+// 8. Klappen ohne Springen (seit 0.46, iPhone-Test 09.12.2026: „Klappe öffnen, ein bisschen scrollen, schließen – dann springt es“).
+// Schließt man eine Klappe weit unten, wird die Seite kürzer als der Platz bis zum unteren Rand, und die Seite rückte auf einen Schlag
+// nach (die Überschrift sprang nach unten). Jetzt behält die Ansicht beim Antippen ihre Höhe (leerer Platz unten), die angetippte
+// Überschrift bleibt genau an ihrer Stelle, und der leere Platz verschwindet erst nach und nach, wenn man nach oben scrollt – nie so,
+// dass sich etwas auf dem Bildschirm bewegt. Wechselt man die Ansicht oder zeichnet sie neu, gibt schrank.js die Höhe frei.
+let halt = null; // { box, rahmen }
+function klappeHalten(summary) {
+  const rahmen = document.getElementById("rahmen"), box = summary.closest("#ansicht, #ansichtStart");
+  if (!rahmen || !box) return;
+  // Die Höhe allein reicht: Über der Überschrift ändert sich nichts. (Kein Zurückschieben per scrollTop: Scrollt man gleich nach dem
+  // Antippen weiter, hätte das die eigene Bewegung wieder rückgängig gemacht, gesehen im Test.)
+  box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + "px";
+  requestAnimationFrame(() => mindestHoeheFrei(box));
+}
+// Leeren Platz unten nur so weit wegnehmen, wie er gerade nicht zu sehen ist (unterhalb des Bildschirms)
+function hoeheNachlassen() {
+  if (!halt) return;
+  const { box, rahmen } = halt, alt = parseFloat(box.style.minHeight);
+  const ende = () => { rahmen.removeEventListener("scroll", hoeheNachlassen); halt = null; };
+  if (!alt) return ende();
+  const letztes = box.lastElementChild;
+  const inhalt = letztes ? Math.ceil(letztes.getBoundingClientRect().bottom - box.getBoundingClientRect().top) : 0;
+  const unsichtbar = Math.max(0, rahmen.scrollHeight - rahmen.clientHeight - rahmen.scrollTop);
+  const neu = Math.max(inhalt, alt - unsichtbar);
+  if (neu <= inhalt + 1 || rahmen.scrollTop <= 0) { box.style.minHeight = ""; return ende(); } // ganz oben bewegt das Freigeben nichts
+  if (neu < alt - 0.5) box.style.minHeight = neu + "px";
+}
 function poppen(k) {
   k.classList.remove("pop"); void k.offsetWidth; k.classList.add("pop");
   k.addEventListener("animationend", () => k.classList.remove("pop"), { once: true });
@@ -105,15 +134,14 @@ function hoeheGleiten(e, von) {
   a.onfinish = a.oncancel = () => { e.style.overflow = ""; };
 }
 // Die beim Neuzeichnen gehaltene Mindesthöhe der Ansicht freigeben. Ist die Seite kürzer geworden (z. B. „Doch behalten“ ganz unten),
-// rückte sie sonst auf einen Schlag nach; so schrumpft sie weich. Die Höhe des Inhalts ergibt sich aus dem letzten Kind
-// (unabhängig von der Mindesthöhe), damit die Seite nicht schon beim Messen kürzer wird.
+// rückte sie sonst auf einen Schlag nach. Seit 0.46 wie beim Klappen (hoeheNachlassen): Der leere Platz unten verschwindet erst beim
+// Hochscrollen, nichts auf dem Bildschirm bewegt sich (vorher schrumpfte die Seite weich, und der Inhalt rutschte trotzdem nach unten).
 export function mindestHoeheFrei(box) {
-  const alt = parseFloat(box.style.minHeight);
-  if (!alt) return;
-  const letztes = box.lastElementChild;
-  const inhalt = letztes ? Math.ceil(letztes.getBoundingClientRect().bottom - box.getBoundingClientRect().top) : 0;
-  if (!ruhig() && inhalt && alt > inhalt + 2) box.animate([{ minHeight: alt + "px" }, { minHeight: inhalt + "px" }], { duration: 350, easing: "cubic-bezier(.3,.75,.25,1)" });
-  box.style.minHeight = "";
+  const rahmen = document.getElementById("rahmen");
+  if (!parseFloat(box.style.minHeight)) return;
+  if (!rahmen) { box.style.minHeight = ""; return; }
+  if (halt?.box !== box || halt?.rahmen !== rahmen) { halt?.rahmen.removeEventListener("scroll", hoeheNachlassen); halt = { box, rahmen }; rahmen.addEventListener("scroll", hoeheNachlassen, { passive: true }); }
+  hoeheNachlassen();
 }
 /* ---------- 7. Nach unten ziehen zum Aktualisieren (seit 0.41, Wunsch iPhone-Test: „einfach fürs Gefühl“) ----------
    Ganz oben weiter nach unten ziehen: Ein Kreis mit ↻ erscheint und dreht sich mit; ab ZIEHEN_GENUG Pixeln wird er rosé, und Loslassen

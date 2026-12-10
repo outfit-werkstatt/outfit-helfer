@@ -5,24 +5,24 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=23";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=46";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=47";
 import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=34";
 import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=31";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
 import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=27";
 import { renderVinted } from "./vinted.js?v=21";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=14";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=12";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=12";
-import { renderKisten, kistenLaden } from "./umzug.js?v=12";
+import { renderKoffer } from "./koffer.js?v=15";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=13";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=13";
+import { renderKisten, kistenLaden } from "./umzug.js?v=13";
 import { renderWunsch, wunschLaden } from "./wunsch.js?v=2";
 import { renderSchonDa } from "./schonda.js?v=7";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,
   ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=9";
-import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=5";
+import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=6";
 import { tourEinrichten, willkommenSichtbar } from "./tour.js?v=4";
-import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei, ziehenEinrichten } from "./bewegung.js?v=4";
+import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei, ziehenEinrichten } from "./bewegung.js?v=5";
 
 // Feste Ordner: „Mein Kleiderschrank“ (alle) und „Ziehe ich nicht an“ (füllt sich von selbst, erscheint nur, wenn es solche Teile gibt).
 // Seit 0.26 ebenso „💰 Zum Verkaufen“ (will ich verkaufen + bei Vinted eingestellt) und „✅ Verkauft“ (nicht mehr im Kleiderschrank).
@@ -89,6 +89,8 @@ async function show(y) {
   if (current.waehlen) { auswahl = new Set(); delete current.waehlen; history.replaceState(current, ""); }
   mehrfach = current.zusammenstellen ? new Set() : null; // „＋ Eigenes Outfit zusammenstellen“ beginnt gleich mit dem Antippen
   $("ansichtStart").hidden = current.v !== "start"; $("ansicht").hidden = current.v === "start";
+  // Gehaltene Höhe vom Klappen (bewegung.js, seit 0.46) gehört nur zur alten Ansicht
+  $("ansicht").style.minHeight = $("ansichtStart").style.minHeight = "";
   try { await render(); } catch (e) { fehlerToast("Anzeigen hat nicht geklappt", e); console.error(e); }
   scrollen(y); schwebeNeu();
 }

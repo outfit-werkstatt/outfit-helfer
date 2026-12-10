@@ -17,6 +17,22 @@ const WANN = [["vorher", "Vor der Reise", "z. B. Reisepass prüfen"], ["unterweg
 export const ORT_ARTEN = ["🍝 Restaurant", "☕ Café / Bar", "🏛 Sehenswürdigkeit", "🏘 Stadtteil", "🎯 Aktivität", "🛍 Laden"];
 const SONST = "Sonstiges";
 
+/* ---------- Klappen der Reise-Ansicht ---------- */
+// Seit 0.46 (iPhone-Test 09.12.2026: „alle Punkte bei der gespeicherten Reise auf- und zuklappen, dann spart man sich Scrollen“):
+// Packliste, Outfit pro Tag, Außerdem einpacken, To-dos, Orte und Tipps sind Klappen mit Zahl in der Überschrift. Offen oder zu merkt
+// sich das Gerät für alle Reisen (localStorage „reiseKlappen“, nur Anzeige, nicht in der Sicherung). schluessel = auch data-anker.
+const KLAPPEN = "reiseKlappen";
+const klappZustand = (() => {
+  try { const v = JSON.parse(localStorage.getItem(KLAPPEN)); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+})();
+export function klappe(schluessel, standardOffen, kopf, zahl, ...inhalt) {
+  const d = el("details", { class: "klappe", "data-anker": schluessel, "data-anker-ruhig": "" },
+    el("summary", {}, el("span", {}, kopf), zahl ? el("span", { class: "klappe-zahl" }, zahl) : null), ...inhalt);
+  d.open = typeof klappZustand[schluessel] === "boolean" ? klappZustand[schluessel] : standardOffen;
+  d.ontoggle = () => { klappZustand[schluessel] = d.open; try { localStorage.setItem(KLAPPEN, JSON.stringify(klappZustand)); } catch { /* nur nicht gemerkt */ } };
+  return d;
+}
+
 /* ---------- Prüfen (beim Laden aus dem Speicher und aus einer Sicherung) ---------- */
 const text = (v, max) => typeof v === "string" ? clean(v).slice(0, max).trim() || null : null;
 export function todosPruefen(v) {
@@ -100,13 +116,15 @@ export function todoTeil(r, { speichern, neuZeichnen }) {
       hier.length ? el("div", { class: "extra-liste" }, ...zeilen) : null,
       el("div", { class: "extra-neu" }, eingabe, knopf));
   };
-  return el("div", { class: "panel", "data-anker": "todo", "data-anker-ruhig": "" },
-    mitInfo(el("strong", {}, "✅ Zu erledigen"), "Was du vor der Reise oder unterwegs nicht vergessen willst. Abhaken, wenn es erledigt ist."),
-    ...WANN.map(gruppe));
+  const fertig = r.todos.filter(x => x.erledigt).length;
+  return klappe("todo", false, "✅ Zu erledigen", r.todos.length ? `${fertig} von ${r.todos.length}` : null,
+    el("div", { class: "panel" },
+      mitInfo(el("p", { class: "hint" }, "Was du vor der Reise oder unterwegs nicht vergessen willst."), "Abhaken, wenn es erledigt ist. Die Zahl oben zählt beides zusammen: erledigt von allen."),
+      ...WANN.map(gruppe)));
 }
 
 /* ---------- „📍 Orte & Ideen“ ---------- */
-let orteOffen = false, neuArt = ORT_ARTEN[0];
+let neuArt = ORT_ARTEN[0];
 // r = die Reise (Name, Ziel und Tage kommen mit in die Frage an den Chat), speichern(r, merken), neuZeichnen(); entsorgen(f) beim Neuzeichnen
 export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
   const kopierBox = el("div", {});
@@ -142,7 +160,7 @@ export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
   };
   name.onkeydown = ev => { if (ev.key === "Enter") notiz.focus(); };
   notiz.onkeydown = link.onkeydown = ev => { if (ev.key === "Enter") hinzu.click(); };
-  const neu = el("div", { class: "panel ort-neu" }, el("strong", {}, "Neuer Ort oder neue Idee"),
+  const neu = el("div", { class: "reise-abschnitt ort-neu" }, el("strong", {}, "Neuer Ort oder neue Idee"),
     field("Name", "oder Text aus Apple Karten einfügen", name), field("Art", null, art.el), field("Notiz", "freiwillig", notiz),
     field("Link", "freiwillig: Apple Karten, Google Maps oder eine Webseite", link), el("div", { class: "actions" }, hinzu));
 
@@ -183,18 +201,16 @@ export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
     toast(`${Math.min(neue.length, platz)} ${Math.min(neue.length, platz) === 1 ? "Ort" : "Orte"} dazu`); neuZeichnen();
   };
 
-  const d = el("details", { class: "klappe", "data-anker": "orte", "data-anker-ruhig": "" },
-    el("summary", {}, el("span", {}, "📍 Orte & Ideen"), r.orte.length ? el("span", { class: "klappe-zahl" }, String(r.orte.length)) : null),
+  // Seit 0.46 alles in einem Kasten (iPhone-Test 09.12.2026: Liste, „Neuer Ort“ und „Tipps vom Chat“ standen als drei getrennte Kästen da)
+  return klappe("orte", false, "📍 Orte & Ideen", r.orte.length ? String(r.orte.length) : null,
     el("div", { class: "panel" },
       mitInfo(el("p", { class: "hint" }, "Was du bei der Recherche findest: Restaurants, Sehenswürdigkeiten, Stadtteile, Läden …"),
         "In Apple Karten bei einem Ort „Teilen“ → „Kopieren“ und hier bei Name oder Link einfügen: Die App nimmt Name und Link heraus. Google Maps gibt meist nur den Link, den Namen tippst du dazu.",
         "„Öffnen“ öffnet deinen Link (Karten-App, Google Maps oder Safari). Ohne Link sucht „📍 Suchen“ den Namen in Apple Karten, zusammen mit dem Reiseziel. Erst beim Antippen geht der Name an Apple bzw. die Seite.",
         "Unterwegs hakst du ab, wo du schon warst."),
       r.orte.length ? null : el("p", { class: "hint" }, "Noch nichts gemerkt."),
-      ...gruppen),
-    neu,
-    el("div", { class: "panel" }, mitInfo(el("strong", {}, "Tipps vom Chat"), "Deine Frage geht an OpenAI bzw. Google, so wie bei den Outfits. Orte, die schon auf der Liste stehen, kommen nicht doppelt."),
-      el("div", { class: "actions" }, frage), kopierBox, field("Antwort einfügen", "Die App sortiert die Orte nach den Überschriften.", antwort), el("div", { class: "actions" }, uebernehmen)));
-  d.open = orteOffen; d.ontoggle = () => { orteOffen = d.open; };
-  return d;
+      ...gruppen,
+      neu,
+      el("div", { class: "reise-abschnitt" }, mitInfo(el("strong", {}, "Tipps vom Chat"), "Deine Frage geht an OpenAI bzw. Google, so wie bei den Outfits. Orte, die schon auf der Liste stehen, kommen nicht doppelt."),
+        el("div", { class: "actions" }, frage), kopierBox, field("Antwort einfügen", "Die App sortiert die Orte nach den Überschriften.", antwort), el("div", { class: "actions" }, uebernehmen))));
 }
