@@ -10,7 +10,7 @@ import { addDing, allDinge, getDingFoto, updateDing, updateDinge, purgeDinge, di
 import { loadImage, alsJpg } from "./ki.js?v=9";
 import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, verkaufKurz, verkaufZeichen, imVerkauf, istVerkauft, VERKAUF_STUFEN,
   EINGESTELLT } from "./verkauf.js?v=9";
-import { renderDingText, DETAILS } from "./ding-text.js?v=5";
+import { renderDingText, DETAILS } from "./ding-text.js?v=6";
 import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=6";
 import { zeichen } from "./zeichen.js?v=1";
 import { gleiten, festeAnordnung } from "./bewegung.js?v=5";

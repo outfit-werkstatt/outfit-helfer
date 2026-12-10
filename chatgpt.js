@@ -134,7 +134,10 @@ function kofferText(k, freitext, stil) {
     ...angaben.map(([a, v]) => `- ${a}: ${v}`),
     freitext ? `- Dazu: ${ohneUmbruch(freitext)}` : null,
     MODE_TEXT[s.mode] ? `- Mode: ${MODE_TEXT[s.mode]}` : null,
-    zeilen.length ? "\nMein Stil (Vorlieben, keine Verbote):" : null, ...zeilen.map(z => "- " + z), "",
+    zeilen.length ? "\nMein Stil (Vorlieben, keine Verbote):" : null, ...zeilen.map(z => "- " + z),
+    // Seit 0.47: selbst zusammengestellte Outfits (koffer.js); der Chat übernimmt sie und plant nur den Rest
+    k.eigene?.length ? "\nDiese Outfits habe ich schon selbst zusammengestellt. Nimm ihre Teile bitte in die Packliste auf und übernimm sie genau so für ihre Tage. Plane nur die übrigen Tage neu:" : null,
+    ...(k.eigene || []).map(o => `- ${ohneUmbruch(o.titel)}: ${o.nrs.map(n => "Nr. " + nrText(n)).join(" + ")}`), "",
     "Bitte:",
     "1. Stell mir eine Packliste nur aus meinen Teilen zusammen, die sich gut untereinander kombinieren lässt, so wenig wie möglich und so viel wie nötig. Schreib sie unter „Packliste:“ und nenne jedes Teil mit Nummer und kurzer Beschreibung (z. B. „Nr. 012 – T-Shirt, braun“).",
     // Seit 0.30 (iPhone-Test 18.11.2026): Tipps und Kaufideen VOR den Tagen. Standen sie am Ende, las die App sie als Teil des letzten Tages.

@@ -7,10 +7,10 @@
 import { el, fill, toast, fehlerToast, field, choice, clean, mitInfo, info, beschreibung } from "./ui.js?v=22";
 import { getMeta, setMeta, nrText } from "./speicher.js?v=12";
 import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, kofferMenge, platzVon, KOFFER_ANLAESSE, KOFFER_TAGE, KOFFER_PLATZ_NAME, TEMPERATUREN, WETTER } from "./regeln.js?v=24";
-import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=27";
-import { miniKachel } from "./passt.js?v=34";
+import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=28";
+import { miniKachel } from "./passt.js?v=35";
 import { stilAktuell } from "./stil.js?v=23";
-import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen, klappe } from "./reiseplan.js?v=3";
+import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen, klappe } from "./reiseplan.js?v=4";
 
 const WASCHEN = "Ich kann waschen", HAND = "Nur Handgepäck";
 let popNr = null; // Nummer des gerade abgehakten Teils (ploppt beim nächsten Zeichnen kurz auf, seit 0.37)
@@ -31,15 +31,24 @@ function extrasAnpassen(liste, vorher, nachher) {
 }
 const leer = () => ({ eingaben: { tage: null, temperatur: null, wetter: [], anlaesse: [], waschen: false, handgepaeck: false },
   nrs: null, gepackt: [], tage: null, luecken: [], tipps: [], extras: null, quelle: null, gepacktFuer: null,
-  todos: [], orte: [], ziel: null }); // seit 0.41 To-dos und Reiseziel, seit 0.43 „Orte & Ideen“ statt Tagesplan (reiseplan.js)
+  todos: [], orte: [], ziel: null, // seit 0.41 To-dos und Reiseziel, seit 0.43 „Orte & Ideen“ statt Tagesplan (reiseplan.js)
+  eigene: [] }); // seit 0.47 eigene Outfits für die Tage
 let reisen = null;           // [{ id, name, erstellt, geaendert, ...wie leer() }] aus meta „reisen“, beim ersten Öffnen geladen
 let aendern = false;         // „✏️ Teile ändern“ ist an (pro Sitzung)
 let reiseOffen = false, chatOffen = false;
+// Eigene Outfits für die Tage (seit 0.47, Wunsch 10.12.2026: „wie bei gespeicherten Outfits selber welche zusammenstellen für die Tage
+// der Reise. Aktuell ist es ja nur die Idee der KI“). eigene = [{ tag (1–30 oder null), titel (freiwillig), nrs }].
+// Ein eigenes Outfit ersetzt den Vorschlag von Chat bzw. App für seinen Tag. Seine Teile kommen in die Packliste und bleiben dort,
+// auch wenn App oder Chat neu packen. bearbeite = das Outfit, das gerade zusammengestellt wird (pro Sitzung, nur für diese Reise).
+const MAX_EIGENE = 30, MAX_EIGEN_TEILE = 12, MAX_EIGEN_TITEL = 40, MAX_TAG = 30;
+let bearbeite = null; // { id (Reise), index (-1 = neu), tag, titel, nrs, alle (auch Teile, die nicht im Koffer sind) }
+const tagVon = titel => { const m = /^\s*Tag\s+(\d{1,2})\b/i.exec(titel || ""); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= MAX_TAG ? n : null; };
+const eigenTitel = o => [o.tag ? `Tag ${o.tag}` : null, o.titel].filter(Boolean).join(" · ") || "Eigenes Outfit";
 const neueId = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const ID = /^r[a-z0-9]{1,40}$/;
 // Eine Reise ohne Namen, ohne Angaben und ohne Packliste (z. B. „＋ Neue Reise“ angetippt und gleich wieder zurück) zählt nicht
 const leerReise = r => !r.name && r.nrs === null && !r.extras && !r.eingaben.tage && !r.eingaben.temperatur && !r.eingaben.wetter.length && !r.eingaben.anlaesse.length &&
-  !r.todos?.length && !r.orte?.length && !r.ziel;
+  !r.todos?.length && !r.orte?.length && !r.ziel && !r.eigene?.length;
 
 /* ---------- Speichern und Laden ---------- */
 const zahlen = (v, max) => Array.isArray(v) ? [...new Set(v.filter(n => Number.isInteger(n) && n > 0 && n <= 999999))].slice(0, max) : [];
@@ -66,6 +75,10 @@ function pruefen(o) {
   k.gepacktFuer = typeof o.gepacktFuer === "string" ? o.gepacktFuer.slice(0, 1000) : null;
   // Der Tagesplan aus 0.41 wird zu Orten (nichts geht verloren)
   k.todos = todosPruefen(o.todos); k.orte = ortePruefen(Array.isArray(o.orte) ? o.orte : orteAusPlan(o.plan)); k.ziel = zielPruefen(o.ziel);
+  k.eigene = Array.isArray(o.eigene) ? o.eigene.slice(0, MAX_EIGENE).map(x => ({
+    tag: Number.isInteger(x?.tag) && x.tag >= 1 && x.tag <= MAX_TAG ? x.tag : null,
+    titel: typeof x?.titel === "string" ? clean(x.titel).slice(0, MAX_EIGEN_TITEL) || null : null,
+    nrs: zahlen(x?.nrs, MAX_EIGEN_TEILE) })).filter(x => x.nrs.length) : [];
   return k;
 }
 const zeit = v => typeof v === "string" && v.length < 40 && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
@@ -81,6 +94,7 @@ export function reisenPruefen(liste, gibtEs = null) {
     if (r.nrs) r.nrs = r.nrs.filter(da);
     r.gepackt = r.gepackt.filter(n => da(n) && (!r.nrs || r.nrs.includes(n))); // Haken nur für Teile auf der Liste
     if (r.tage) r.tage = r.tage.map(t => ({ ...t, nrs: t.nrs.filter(da) })).filter(t => t.nrs.length);
+    r.eigene = r.eigene.map(x => ({ ...x, nrs: x.nrs.filter(da) })).filter(x => x.nrs.length);
     return { id, name: typeof o?.name === "string" ? clean(o.name).slice(0, MAX_NAME) || null : null, erstellt: zeit(o?.erstellt) || jetzt, geaendert: zeit(o?.geaendert) || jetzt, ...r };
   }).filter(r => !leerReise(r));
 }
@@ -142,6 +156,99 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   };
   // Beim Packen (App oder Chat): vorhandene Einträge behalten, Anzahlen zur jetzigen Reise (ältere Reisen aus 0.30 hatten evtl. alte Zahlen)
   const extrasJetzt = () => koffer.extras ? extrasAnpassen(koffer.extras, e, e) : neueExtras(e);
+  if (bearbeite && bearbeite.id !== koffer.id) bearbeite = null;
+  const gibtEs = n => { const t = nachNr.get(n); return !!t && !t.geloescht && t.verkauf !== "verkauft"; };
+  const mitEigenen = nrs => [...new Set([...nrs, ...koffer.eigene.flatMap(o => o.nrs).filter(gibtEs)])].slice(0, MAX_TEILE);
+
+  // --- 👗 Outfit pro Tag: eigene Outfits oben, darunter die Vorschläge von Chat bzw. App (seit 0.47) ---
+  // teile = Teile in der Packliste (vor dem Packen leer), plan = Vorschläge [{ titel, nrs }]
+  function outfitsTeil(teile, plan) {
+    const imKoffer = new Set(teile.map(t => t.nr)), b = bearbeite;
+    const oeffne = vorlage => { bearbeite = { id: koffer.id, index: -1, tag: null, titel: "", nrs: [], alle: !teile.length, ...vorlage }; neuZeichnen(); };
+    const knopf = (text, f, klasse = "btn") => { const k = el("button", { type: "button", class: klasse }, text); k.onclick = f; return k; };
+    const kombi = (titel, nrs, ...unten) => {
+      const ts = nrs.filter(gibtEs).map(n => nachNr.get(n));
+      return el("div", { class: "panel kombi" }, el("div", { class: "kombi-titel" }, titel),
+        el("div", { class: "kombi-nummern" }, ts.map(t => `Nr. ${nrText(t.nr)}`).join(" + ")),
+        el("div", { class: "kombi-teile" }, ...ts.map(t => miniKachel(t, bild, oeffnen))), ...unten);
+    };
+    // Eigene, nach Tag sortiert (ohne Tag am Ende); i = Stelle in koffer.eigene
+    const eigene = koffer.eigene.map((o, i) => ({ o, i })).sort((x, y) => (x.o.tag || 99) - (y.o.tag || 99));
+    const eigeneEls = eigene.filter(({ i }) => !b || b.index !== i).map(({ o, i }) => kombi("⭐ " + eigenTitel(o), o.nrs, el("div", { class: "actions wrap" },
+      knopf("Löschen", () => {
+        if (!confirm(`„${eigenTitel(o)}“ löschen?\n\nDie Teile bleiben in der Packliste.`)) return;
+        koffer.eigene = koffer.eigene.filter((_, j) => j !== i); speichern(koffer); toast("Outfit gelöscht"); neuZeichnen();
+      }),
+      knopf("✏️ Ändern", () => oeffne({ index: i, tag: o.tag, titel: o.titel || "", nrs: o.nrs.filter(gibtEs), alle: o.nrs.some(n => !imKoffer.has(n)) || !teile.length })))));
+
+    // Zusammenstellen: Tag (freiwillig), Name (freiwillig), Teile antippen
+    let editor = null;
+    if (b) {
+      const tageZahl = Math.min(MAX_TAG, Math.max(e.tage || 7, b.tag || 0));
+      const tagWahl = choice({ options: Array.from({ length: tageZahl }, (_, j) => `Tag ${j + 1}`), selected: b.tag ? [`Tag ${b.tag}`] : [],
+        onChange: sel => { b.tag = tagVon(sel[0]); } }).el;
+      const titel = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_EIGEN_TITEL, value: b.titel, placeholder: "z. B. Abendessen", autocomplete: "off", enterKeyHint: "done", "aria-label": "Name des Outfits" });
+      titel.oninput = () => { b.titel = titel.value; };
+      titel.onkeydown = ev => { if (ev.key === "Enter") titel.blur(); };
+      const gewaehlt = new Set(b.nrs);
+      const waehlKachel = t => {
+        const an = gewaehlt.has(t.nr);
+        const k = el("button", { type: "button", class: "teil mini" + (an ? " markiert" : ""), title: an ? "Wieder abwählen" : "Auswählen", "aria-pressed": an ? "true" : "false" },
+          el("span", { class: "bild" }, el("img", { src: bild(t.vorschau), alt: beschreibung(t), loading: "lazy" }), el("span", { class: "plakette" }, nrText(t.nr)), el("span", { class: "haken" }, an ? "✓" : "")),
+          el("span", { class: "text" }, `Nr. ${nrText(t.nr)} – ${beschreibung(t)}`));
+        k.onclick = () => {
+          if (an) b.nrs = b.nrs.filter(n => n !== t.nr);
+          else { if (b.nrs.length >= MAX_EIGEN_TEILE) return toast(`Höchstens ${MAX_EIGEN_TEILE} Teile pro Outfit.`); b.nrs = [...b.nrs, t.nr]; }
+          neuZeichnen();
+        };
+        return k;
+      };
+      const ausKoffer = teile, sonst = b.alle ? pool.filter(t => !imKoffer.has(t.nr)) : [];
+      const alleWahl = teile.length ? choice({ options: ["Auch Teile, die noch nicht im Koffer sind"], selected: b.alle ? ["Auch Teile, die noch nicht im Koffer sind"] : [],
+        onChange: sel => { b.alle = sel.length > 0; neuZeichnen(); } }).el : null;
+      const speichernKnopf = knopf(`✓ Outfit speichern${b.nrs.length ? ` (${b.nrs.length})` : ""}`, () => {
+        const nrs = b.nrs.filter(gibtEs);
+        if (!nrs.length) return toast("Tippe mindestens ein Teil an.");
+        const neuIm = nrs.filter(n => !(koffer.nrs || []).includes(n));
+        if ((koffer.nrs || []).length + neuIm.length > MAX_TEILE) return toast(`Höchstens ${MAX_TEILE} Teile im Koffer.`);
+        const o = { tag: b.tag, titel: clean(b.titel).slice(0, MAX_EIGEN_TITEL) || null, nrs };
+        if (b.index < 0 && koffer.eigene.length >= MAX_EIGENE) return toast(`Höchstens ${MAX_EIGENE} eigene Outfits.`);
+        koffer.eigene = b.index >= 0 ? koffer.eigene.map((x, j) => j === b.index ? o : x) : [...koffer.eigene, o];
+        // Teile kommen in die Packliste (vor dem Packen beginnt damit die Packliste)
+        if (koffer.nrs === null) Object.assign(koffer, { nrs: [], extras: extrasJetzt(), gepacktFuer: eingabenSchluessel(e) });
+        koffer.nrs = [...koffer.nrs, ...neuIm];
+        bearbeite = null; speichern(koffer);
+        toast(neuIm.length ? `Outfit gespeichert – ${neuIm.length} ${neuIm.length === 1 ? "Teil" : "Teile"} neu in der Packliste` : "Outfit gespeichert");
+        neuZeichnen();
+      }, "btn primary");
+      editor = el("div", { class: "panel eigen-outfit" },
+        el("strong", {}, b.index >= 0 ? "Outfit ändern" : "Eigenes Outfit zusammenstellen"),
+        field("Für welchen Tag?", "freiwillig. Ersetzt den Vorschlag für diesen Tag.", tagWahl),
+        field("Name", "freiwillig", titel),
+        field("Teile antippen", ausKoffer.length ? "Aus deiner Packliste" : "Aus deinem Kleiderschrank. Was du wählst, kommt in die Packliste.",
+          el("div", {}, ausKoffer.length ? el("div", { class: "kombi-teile" }, ...ausKoffer.map(waehlKachel)) : null, alleWahl,
+            sonst.length ? el("div", { class: "kombi-teile eigen-mehr" }, ...sonst.map(waehlKachel)) : null,
+            b.alle && !sonst.length ? el("p", { class: "hint" }, "Im Kleiderschrank ist sonst nichts mehr.") : null)),
+        el("div", { class: "actions fest-unten" }, knopf("Abbrechen", () => { bearbeite = null; neuZeichnen(); }), speichernKnopf));
+    }
+
+    // Vorschläge: Tage mit eigenem Outfit fallen weg; „Übernehmen und ändern“ macht daraus ein eigenes Outfit
+    const eigeneTage = new Set(koffer.eigene.map(o => o.tag).filter(Boolean));
+    const vorschlaege = plan.filter(d => !eigeneTage.has(tagVon(d.titel)));
+    const vorschlagEls = vorschlaege.map(d => kombi(d.titel, d.nrs, el("div", { class: "actions" }, knopf("✏️ Übernehmen und ändern", () => oeffne({
+      tag: tagVon(d.titel), titel: d.titel.replace(/^\s*Tag\s+\d+\s*[·:(–-]?\s*/i, "").replace(/\)\s*$/, "").slice(0, MAX_EIGEN_TITEL), nrs: d.nrs.filter(gibtEs).slice(0, MAX_EIGEN_TEILE) })))));
+    const anzahl = koffer.eigene.length + vorschlaege.length;
+    const d = klappe("tage", false, teile.length ? "👗 Outfit pro Tag" : "👗 Eigene Outfits", anzahl ? String(anzahl) : null,
+      mitInfo(el("p", { class: "hint" }, teile.length ? "Stell eigene Outfits für die Tage zusammen oder übernimm einen Vorschlag und ändere ihn."
+        : "Du kannst deine Outfits auch selbst zusammenstellen. Ihre Teile kommen dann in die Packliste."),
+        "Ein eigenes Outfit mit Tag ersetzt den Vorschlag für diesen Tag. Packen App oder Chat neu, bleiben deine Outfits und ihre Teile.",
+        "Fragst du den Chat, stehen deine Outfits mit in der Anfrage."),
+      ...eigeneEls, editor || el("div", { class: "actions" }, knopf("＋ Eigenes Outfit zusammenstellen", () => oeffne({}))),
+      vorschlagEls.length ? el("div", { class: "note eigen-trenner" }, koffer.quelle === "chat" && (koffer.tage || []).length ? "Vorschläge vom Chat" : "Vorschläge der App") : null,
+      ...vorschlagEls);
+    if (b) d.open = true;
+    return d;
+  }
 
   // --- Die Reise ---
   const einer = (werte, wert, setzen) => choice({ options: werte, selected: wert ? [wert] : [], onChange: sel => setzen(sel[0] || null) }).el;
@@ -154,10 +261,11 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     if (gepackt && !confirm("Neu packen?\n\nDie Packliste wird neu zusammengestellt. Teile, die wieder dabei sind, bleiben abgehakt.")) return;
     const r = kofferPacken(e, pool, mitStil);
     if (!r.nrs.length) return toast("Dafür passt noch nichts aus deinem Kleiderschrank.");
-    Object.assign(koffer, { nrs: r.nrs, gepackt: koffer.gepackt.filter(n => r.nrs.includes(n)), tage: null, luecken: r.luecken, tipps: r.tipps,
+    const nrs = mitEigenen(r.nrs); // Teile der eigenen Outfits bleiben im Koffer
+    Object.assign(koffer, { nrs, gepackt: koffer.gepackt.filter(n => nrs.includes(n)), tage: null, luecken: r.luecken, tipps: r.tipps,
       extras: extrasJetzt(), quelle: "app", gepacktFuer: eingabenSchluessel(e) });
     reiseOffen = false; aendern = false; speichern(koffer);
-    toast(`${r.nrs.length} Teile eingepackt – jetzt abhaken, was im Koffer ist`);
+    toast(`${nrs.length} Teile eingepackt – jetzt abhaken, was im Koffer ist`);
     neuZeichnen();
   };
   // Name der Reise (Wunsch 18.11.2026): gespeichert beim Verlassen des Felds; steht dann oben als Überschrift und in der Chat-Anfrage
@@ -196,8 +304,10 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
 
   // --- Mit ChatGPT oder Gemini ---
   // id: Jede Reise hat ihre eigene Chat-Antwort; name kommt mit in die Anfrage („Reise: Kreta Sommer 2026“)
-  const frage = { koffer: { ...e, id: koffer.id, name: koffer.name }, uebernehmen: (nrs, tage) => {
-    const neu = nrs.filter(n => nachNr.has(n)).slice(0, MAX_TEILE), drin = new Set(neu);
+  // eigene (seit 0.47): Die selbst zusammengestellten Outfits stehen in der Anfrage, damit der Chat sie übernimmt und nur den Rest plant
+  const eigeneFuerChat = koffer.eigene.map(o => ({ titel: eigenTitel(o), nrs: o.nrs.filter(n => nachNr.has(n)) })).filter(o => o.nrs.length);
+  const frage = { koffer: { ...e, id: koffer.id, name: koffer.name, eigene: eigeneFuerChat }, uebernehmen: (nrs, tage) => {
+    const neu = mitEigenen(nrs.filter(n => nachNr.has(n))), drin = new Set(neu);
     // Tage nur mit Teilen, die auch in der Packliste sind (seit 0.31: Stand in einem Tag ein Teil aus dem Papierkorb, ersetzte die App
     // vorher alle Tage aus dem Chat still durch ihre eigenen)
     const tageDa = tage.map(t => ({ ...t, nrs: t.nrs.filter(n => drin.has(n)) })).filter(t => t.nrs.length);
@@ -220,7 +330,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     const neu = neueReise();
     if (!neu) return;
     const kopie = JSON.parse(JSON.stringify({ eingaben: e, nrs: koffer.nrs, tage: koffer.tage, luecken: koffer.luecken, tipps: koffer.tipps, quelle: koffer.quelle, gepacktFuer: koffer.gepacktFuer,
-      ziel: koffer.ziel, orte: koffer.orte.map(x => ({ ...x, erledigt: false })), todos: koffer.todos.map(x => ({ ...x, erledigt: false })) }));
+      ziel: koffer.ziel, orte: koffer.orte.map(x => ({ ...x, erledigt: false })), todos: koffer.todos.map(x => ({ ...x, erledigt: false })), eigene: koffer.eigene }));
     Object.assign(neu, kopie, { name: koffer.name ? `${koffer.name} (Kopie)`.slice(0, MAX_NAME) : null, gepackt: [],
       extras: koffer.extras ? koffer.extras.map(x => ({ text: x.text, gepackt: false, menge: x.menge ?? null, selbst: !!x.selbst, eigen: !!x.eigen })) : null });
     speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du unter „Deine Reise“.");
@@ -235,7 +345,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const unten = leerReise(koffer) ? null : el("div", { class: "actions wrap" }, gepackt ? kopieren : null, loeschen);
   const kopfEl = kopf(koffer.name || "Neue Reise", gepackt ? fuer || null : "Tipp an, wie lange und wofür, dann packt die App oder der Chat.");
 
-  if (!gepackt) { fill(box, kopfEl, reise, chatTeil, todoEl, planEl, unten); return; }
+  if (!gepackt) { fill(box, kopfEl, reise, chatTeil, pool.length ? outfitsTeil([], []) : null, todoEl, planEl, unten); return; }
 
   // --- Packliste ---
   const drin = koffer.nrs.map(n => nachNr.get(n)), fehlt = koffer.nrs.filter((n, i) => !drin[i] || drin[i].geloescht || drin[i].verkauf === "verkauft");
@@ -254,7 +364,14 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     return b;
   };
   const umschalten = t => { hak.has(t.nr) ? hak.delete(t.nr) : hak.add(t.nr); koffer.gepackt = [...hak]; speichern(koffer, false); popNr = t.nr; neuZeichnen(); };
-  const raus = t => { koffer.nrs = koffer.nrs.filter(n => n !== t.nr); koffer.gepackt = koffer.gepackt.filter(n => n !== t.nr); koffer.tage = null; speichern(koffer); toast(`Nr. ${nrText(t.nr)} aus dem Koffer genommen`); neuZeichnen(); };
+  // Seit 0.47: Das Teil fällt auch aus den eigenen Outfits (ein leeres Outfit geht weg); die Vorschläge rechnet die App neu
+  const raus = t => {
+    const inEigenen = koffer.eigene.some(o => o.nrs.includes(t.nr));
+    if (inEigenen && !confirm(`Nr. ${nrText(t.nr)} steckt in einem deiner Outfits. Trotzdem aus dem Koffer nehmen?\n\nEs fällt dann auch aus dem Outfit.`)) return;
+    koffer.nrs = koffer.nrs.filter(n => n !== t.nr); koffer.gepackt = koffer.gepackt.filter(n => n !== t.nr); koffer.tage = null;
+    koffer.eigene = koffer.eigene.map(o => ({ ...o, nrs: o.nrs.filter(n => n !== t.nr) })).filter(o => o.nrs.length);
+    speichern(koffer); toast(`Nr. ${nrText(t.nr)} aus dem Koffer genommen`); neuZeichnen();
+  };
   const dazu = t => { if (koffer.nrs.length >= MAX_TEILE) return toast(`Höchstens ${MAX_TEILE} Teile.`); koffer.nrs = [...koffer.nrs, t.nr]; koffer.tage = null; speichern(koffer); toast(`Nr. ${nrText(t.nr)} eingepackt`); neuZeichnen(); };
   const plaetze = [...new Set([...REIHE, ...teile.map(platzVon)])];
   const zeigen = aendern ? plaetze.filter(p => teile.some(t => platzVon(t) === p) || pool.some(t => platzVon(t) === p && ["oben", "unten", "ganz", "lage", "schuh", "tasche", "bade"].includes(p)))
@@ -295,14 +412,10 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   // vorher ersetzte die App dann alle Chat-Tage still durch ihre eigenen)
   const imKoffer = new Set(teile.map(t => t.nr));
   const ausChat = (koffer.tage || []).map(d => ({ titel: d.titel, nrs: d.nrs.filter(n => imKoffer.has(n)) })).filter(d => d.nrs.length);
-  const plan = ausChat.length ? ausChat : tageVon(teile, e, mitStil).map(d => ({ titel: `Tag ${d.tag} · ${d.anlass}`, nrs: d.nrs }));
-  const tage = plan.length ? klappe("tage", false, "👗 Outfit pro Tag", String(plan.length),
-    ...plan.map(d => {
-      const ts = d.nrs.map(n => teile.find(t => t.nr === n)).filter(Boolean);
-      return el("div", { class: "panel kombi" }, el("div", { class: "kombi-titel" }, d.titel),
-        el("div", { class: "kombi-nummern" }, ts.map(t => `Nr. ${nrText(t.nr)}`).join(" + ")),
-        el("div", { class: "kombi-teile" }, ...ts.map(t => miniKachel(t, bild, oeffnen))));
-    })) : null;
+  // Vorschläge der App nur, wenn App oder Chat gepackt haben (seit 0.47: Besteht die Packliste nur aus eigenen Outfits, wären es
+  // Vorschläge aus genau diesen wenigen Teilen)
+  const plan = ausChat.length ? ausChat : koffer.quelle ? tageVon(teile, e, mitStil).map(d => ({ titel: `Tag ${d.tag} · ${d.anlass}`, nrs: d.nrs })) : [];
+  const tage = outfitsTeil(teile, plan);
 
   // --- Außerdem einpacken (nicht im Kleiderschrank) ---
   const extraListe = el("div", { class: "extra-liste" }, ...extras.map((x, i) => {

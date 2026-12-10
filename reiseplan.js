@@ -9,7 +9,7 @@
 // Alles gehört zur Reise (meta „reisen“, in der Sicherung, beim Laden geprüft: reisenPruefen in koffer.js).
 // Texte nur per textContent/value, nie per innerHTML (alles ist eingetippt oder eingefügt).
 import { el, fill, toast, field, clean, choice, mitInfo } from "./ui.js?v=22";
-import { kopieren, vonHand } from "./chatgpt.js?v=27";
+import { kopieren, vonHand } from "./chatgpt.js?v=28";
 
 export const MAX_TODOS = 40, MAX_TODO_TEXT = 80, MAX_ORTE = 80, MAX_NAME = 80, MAX_NOTIZ = 160, MAX_LINK = 600, MAX_ZIEL = 60, MAX_EINFUEGEN = 20000;
 const WANN = [["vorher", "Vor der Reise", "z. B. Reisepass prüfen"], ["unterwegs", "Unterwegs", "z. B. Postkarten schreiben"]];

@@ -5,17 +5,17 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=23";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=47";
-import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=34";
-import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=31";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=48";
+import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=35";
+import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=32";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
-import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=27";
-import { renderVinted } from "./vinted.js?v=21";
+import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=28";
+import { renderVinted } from "./vinted.js?v=22";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=15";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=13";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=13";
-import { renderKisten, kistenLaden } from "./umzug.js?v=13";
+import { renderKoffer } from "./koffer.js?v=16";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=14";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=14";
+import { renderKisten, kistenLaden } from "./umzug.js?v=14";
 import { renderWunsch, wunschLaden } from "./wunsch.js?v=2";
 import { renderSchonDa } from "./schonda.js?v=7";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,

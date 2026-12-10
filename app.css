@@ -129,6 +129,10 @@ a.ort-oeffnen{flex:0 0 auto;width:auto;text-decoration:none;white-space:nowrap}
 /* Abschnitte in einem Kasten (seit 0.46: „Orte & Ideen“ in einem Kasten statt drei) */
 .reise-abschnitt{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .reise-abschnitt > strong:first-child{display:block;margin-bottom:4px}
+/* Eigene Outfits für die Reise (seit 0.47) */
+.eigen-outfit{border-color:var(--link)}
+.eigen-outfit .chips + .kombi-teile, .eigen-mehr{margin-top:10px}
+.eigen-trenner{margin:18px 4px 8px}
 /* Verleihen (seit 0.40): „✓ Zurückbekommen“ trägt heute ein, darunter klein der Weg für einen anderen Tag */
 .verleih-anders{display:block;padding:10px 0 4px;font-size:.88rem;font-weight:400}
 /* „Angaben ändern“ (seit 0.40): „Abbrechen | Speichern“ bleibt unten am Bildschirm stehen, solange das Formular zu sehen ist */

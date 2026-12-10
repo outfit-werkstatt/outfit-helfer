@@ -6,7 +6,7 @@
 import { loadAI, recognize, loadImage, alsJpg, AERMEL_FEST } from "./ki.js?v=9";
 import { addItem, allItems, askPersist, nrText, getFolders, getStil, entwurfSpeichern, entwurfAendern, entwurfLoeschen, entwurfIds, entwurfLaden } from "./speicher.js?v=12";
 import { $, el, fill, toast, fehlerToast, fehlerText, choice, field, angabenFelder, angabenVon, beschreibung, customReady, zeigeGross, infoKnoepfeVerbinden, mobil, laeuftLange, saisonVorschlag } from "./ui.js?v=22";
-import { refresh, initSchrank, zeigeBereich } from "./schrank.js?v=64";
+import { refresh, initSchrank, zeigeBereich } from "./schrank.js?v=65";
 import { kiStartRegistrieren, kiMelden } from "./ki-start.js?v=2";
 import { bewegungEinrichten } from "./bewegung.js?v=5";
 import { zeichenEinsetzen } from "./zeichen.js?v=1";

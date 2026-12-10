@@ -11,11 +11,11 @@ import { allItems, getPhoto, getFolders, getStil, getCustom, getMeta, setMeta, g
 import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleichen, mitInfo, ZUSTAENDE, mobil, datumText, mitWachSperre } from "./ui.js?v=22";
 import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=23";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
-import { kleiderschrankSchritt } from "./chatgpt.js?v=27";
+import { kleiderschrankSchritt } from "./chatgpt.js?v=28";
 import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=9";
-import { reisenPruefen } from "./koffer.js?v=15";
-import { dingPruefen } from "./haushalt.js?v=13";
-import { kistenPruefen } from "./umzug.js?v=13";
+import { reisenPruefen } from "./koffer.js?v=16";
+import { dingPruefen } from "./haushalt.js?v=14";
+import { kistenPruefen } from "./umzug.js?v=14";
 import { wunschPruefen } from "./wunsch.js?v=2";
 import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=6";
 
