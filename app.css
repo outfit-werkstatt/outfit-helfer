@@ -63,6 +63,11 @@ h2{font-family:var(--titel);font-size:1.25rem;color:var(--haupt);margin:24px 0 1
 /* Der neue Bereich blendet kurz sanft ein */
 @keyframes bereich-ein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .bereich-ein{animation:bereich-ein .32s ease-out}
+/* Seit 0.48 (iPhone-Test 10.12.2026: „Ladesymbol, aber die Seite refreshed nicht“): Nach unten ziehen auf anderen Seiten als der
+   Startseite blendet die Ansicht kurz aus und neu gezeichnet wieder ein. Nur Deckkraft, kein transform (sonst rutschen feste Leisten). */
+.auffrischen{opacity:.15;transition:opacity .16s ease-out}
+@keyframes auffrischen-ein{from{opacity:.15}to{opacity:1}}
+.auffrischen-ein{animation:auffrischen-ein .35s ease-out}
 /* Seit 0.37 (Wunsch 23.11.2026 „Haptik schöner“, bewegung.js):
    1. Drück-Effekt: beim Antippen kurz etwas kleiner */
 .btn,.chip,.haupt,.kachel,.teil,.neben button,.verkauf-zeile,.tour-knopf{transition:transform .12s ease}
@@ -138,7 +143,7 @@ a.ort-oeffnen{flex:0 0 auto;width:auto;text-decoration:none;white-space:nowrap}
 /* „Angaben ändern“ (seit 0.40): „Abbrechen | Speichern“ bleibt unten am Bildschirm stehen, solange das Formular zu sehen ist */
 .actions.fest-unten{position:sticky;bottom:0;z-index:5;margin:14px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
   background:var(--card);border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
-@media (prefers-reduced-motion:reduce){.bereich-wahl::before{transition:none}.bereich-ein{animation:none}
+@media (prefers-reduced-motion:reduce){.bereich-wahl::before{transition:none}.bereich-ein{animation:none}.auffrischen{transition:none}.auffrischen-ein{animation:none}
   .umschalter .gleiter{transition:none}.toast:not([hidden]),details.klappt-auf > :not(summary),.pop,.leuchtet::after{animation:none}
   .btn:active,.chip:active,.haupt:active,.kachel:active,.teil:active,.neben button:active,.verkauf-zeile:active,.bereich-wahl button:active,.stufe:active{transform:none}
   .stufe{transition:none}}

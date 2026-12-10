@@ -5,14 +5,14 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=23";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=48";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=49";
 import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=35";
 import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=32";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
 import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=28";
 import { renderVinted } from "./vinted.js?v=22";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=16";
+import { renderKoffer } from "./koffer.js?v=17";
 import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=14";
 import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=14";
 import { renderKisten, kistenLaden } from "./umzug.js?v=14";
@@ -922,10 +922,19 @@ export async function initSchrank() {
   schwebeEinrichten();
   // Nach unten ziehen (seit 0.41): auf der Startseite die App neu laden (holt auch eine neue Version), sonst die Ansicht neu zeichnen.
   // Nicht neu laden, solange Fotos beim Hinzufügen warten oder „Angaben ändern“ offen ist.
+  // Seit 0.48 (iPhone-Test 10.12.2026: „das Ladesymbol kommt, aber die Seite refreshed nicht“): Beim Neuzeichnen blendet die Ansicht
+  // kurz aus und wieder ein, damit man sieht, dass etwas passiert. Nicht ganz neu laden: Dabei ginge verloren, was noch nicht
+  // gespeichert ist (z. B. ein Outfit, das gerade zusammengestellt wird, offene Schritte beim Chat).
   ziehenEinrichten($("rahmen"), async () => {
     if (bearbeitet) return;
     if (current.v === "start" && !document.querySelector("#pruefen .check")) { location.reload(); return new Promise(() => {}); }
-    await neuZeichnen();
+    const box = current.v === "start" ? $("ansichtStart") : $("ansicht");
+    box.classList.remove("auffrischen-ein"); box.classList.add("auffrischen");
+    await new Promise(r => setTimeout(r, 220));
+    try { await neuZeichnen(); } finally {
+      box.classList.remove("auffrischen"); void box.offsetWidth; box.classList.add("auffrischen-ein");
+      setTimeout(() => box.classList.remove("auffrischen-ein"), 400);
+    }
   });
   // Rundtour (seit 0.36): Knopf „?“ und beim ersten Öffnen einmal fragen
   tourEinrichten({ bereich: () => bereich, zeigeBereich: b => zeigeBereich(b, false), aufStart: () => current.v === "start",
