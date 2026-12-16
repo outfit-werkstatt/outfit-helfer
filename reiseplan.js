@@ -130,53 +130,78 @@ export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
   const kopierBox = el("div", {});
   const suchLink = o => "https://maps.apple.com/?q=" + encodeURIComponent(o.name + (r.ziel ? ", " + r.ziel : ""));
 
-  // --- Neuer Eintrag: Name, Art, Notiz, Link. Text aus Apple Karten („Teilen“ → „Kopieren“) darf in Name oder Link eingefügt werden:
-  // Die App nimmt den Link heraus und die erste Zeile als Namen.
-  const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, placeholder: "z. B. M&M's World", autocomplete: "off", enterKeyHint: "next", "aria-label": "Name des Orts" });
-  const notiz = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NOTIZ, placeholder: "z. B. vorher reservieren", autocomplete: "off", enterKeyHint: "done", "aria-label": "Notiz" });
-  const link = el("input", { type: "url", class: "feld-eingabe", maxLength: MAX_LINK, placeholder: "Link aus Karten, Maps oder Safari", autocomplete: "off", enterKeyHint: "done", "aria-label": "Link" });
-  const art = choice({ field: "Ort-Art", options: ORT_ARTEN, selected: [neuArt], beispiel: "z. B. Strand", onChange: sel => { neuArt = sel[0] || neuArt; } });
-  entsorgen?.(() => art.dispose());
-  const einfuegen = ev => {
-    const s = ev.clipboardData?.getData("text") || "";
-    if (!LINK.test(s) && !s.includes("\n")) return; // ein einfacher Name: normal einfügen
-    ev.preventDefault();
-    const o = ortAusText(s);
-    if (o.link) link.value = o.link;
-    if (o.name && !name.value.trim()) name.value = o.name;
-    if (o.notiz && !notiz.value.trim()) notiz.value = o.notiz;
-    if (s && LINK.test(s) && !o.link) toast("Dieser Link geht nicht – nur Adressen mit https:// oder http://.");
+  // --- Formular für einen Ort: Name, Art, Notiz, Link. Text aus Apple Karten („Teilen“ → „Kopieren“) darf in Name oder Link eingefügt
+  // werden: Die App nimmt den Link heraus und die erste Zeile als Namen. o = vorhandener Ort (ändern, seit 0.49) oder null (neu).
+  // fertig(werte) bekommt { name, art, notiz, link } (geprüft); ok = Text des Hauptknopfs, unten = weitere Knöpfe daneben
+  const formular = (o, ok, fertig, ...unten) => {
+    const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, value: o?.name || "", placeholder: "z. B. M&M's World", autocomplete: "off", enterKeyHint: "next", "aria-label": "Name des Orts" });
+    const notiz = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NOTIZ, value: o?.notiz || "", placeholder: "z. B. vorher reservieren", autocomplete: "off", enterKeyHint: "done", "aria-label": "Notiz" });
+    const link = el("input", { type: "url", class: "feld-eingabe", maxLength: MAX_LINK, value: o?.link || "", placeholder: "Link aus Karten, Maps oder Safari", autocomplete: "off", enterKeyHint: "done", "aria-label": "Link" });
+    const art = choice({ field: "Ort-Art", options: ORT_ARTEN, selected: [o ? o.art || SONST : neuArt], beispiel: "z. B. Strand", onChange: sel => { if (!o) neuArt = sel[0] || neuArt; } });
+    entsorgen?.(() => art.dispose());
+    const einfuegen = ev => {
+      const s = ev.clipboardData?.getData("text") || "";
+      if (!LINK.test(s) && !s.includes("\n")) return; // ein einfacher Name: normal einfügen
+      ev.preventDefault();
+      const x = ortAusText(s);
+      if (x.link) link.value = x.link;
+      if (x.name && !name.value.trim()) name.value = x.name;
+      if (x.notiz && !notiz.value.trim()) notiz.value = x.notiz;
+      if (s && LINK.test(s) && !x.link) toast("Dieser Link geht nicht – nur Adressen mit https:// oder http://.");
+    };
+    name.onpaste = einfuegen; link.onpaste = einfuegen;
+    const knopf = el("button", { type: "button", class: "btn primary" }, ok);
+    knopf.onclick = () => {
+      const n = clean(name.value).slice(0, MAX_NAME);
+      if (!n) return toast("Bitte einen Namen eintippen.");
+      const l = link.value.trim() ? linkPruefen(link.value) : null;
+      if (link.value.trim() && !l) return toast("Dieser Link geht nicht – nur Adressen mit https:// oder http://.");
+      fertig({ name: n, art: art.get()[0] || SONST, notiz: clean(notiz.value).slice(0, MAX_NOTIZ) || null, link: l });
+    };
+    name.onkeydown = ev => { if (ev.key === "Enter") notiz.focus(); };
+    notiz.onkeydown = link.onkeydown = ev => { if (ev.key === "Enter") knopf.click(); };
+    return { name, teile: [field("Name", "oder Text aus Apple Karten einfügen", name), field("Art", null, art.el), field("Notiz", "freiwillig", notiz),
+      field("Link", "freiwillig: Apple Karten, Google Maps oder eine Webseite", link), el("div", { class: "actions wrap" }, ...unten, knopf)] };
   };
-  name.onpaste = einfuegen; link.onpaste = einfuegen;
-  const hinzu = el("button", { type: "button", class: "btn primary" }, "＋ Merken");
-  hinzu.onclick = () => {
-    const n = clean(name.value).slice(0, MAX_NAME);
-    if (!n) return toast("Bitte einen Namen eintippen.");
-    const l = link.value.trim() ? linkPruefen(link.value) : null;
-    if (link.value.trim() && !l) return toast("Dieser Link geht nicht – nur Adressen mit https:// oder http://.");
+  const neuForm = formular(null, "＋ Merken", w => {
     if (r.orte.length >= MAX_ORTE) return toast(`Höchstens ${MAX_ORTE} Orte.`);
-    r.orte = [...r.orte, { name: n, art: art.get()[0] || SONST, notiz: clean(notiz.value).slice(0, MAX_NOTIZ) || null, link: l, erledigt: false }];
-    speichern(r); toast(`„${n}“ gemerkt`); neuZeichnen();
-  };
-  name.onkeydown = ev => { if (ev.key === "Enter") notiz.focus(); };
-  notiz.onkeydown = link.onkeydown = ev => { if (ev.key === "Enter") hinzu.click(); };
-  const neu = el("div", { class: "reise-abschnitt ort-neu" }, el("strong", {}, "Neuer Ort oder neue Idee"),
-    field("Name", "oder Text aus Apple Karten einfügen", name), field("Art", null, art.el), field("Notiz", "freiwillig", notiz),
-    field("Link", "freiwillig: Apple Karten, Google Maps oder eine Webseite", link), el("div", { class: "actions" }, hinzu));
+    r.orte = [...r.orte, { ...w, erledigt: false }];
+    speichern(r); toast(`„${w.name}“ gemerkt`); neuZeichnen();
+  });
+  const neu = el("div", { class: "reise-abschnitt ort-neu" }, el("strong", {}, "Neuer Ort oder neue Idee"), ...neuForm.teile);
 
   // --- Die Liste, nach Art sortiert
+  // Seit 0.49 (iPhone-Test 12.12.2026: „Wenn man Locations einfügt, kann man sie nicht mehr ändern, sondern muss sie löschen und neu
+  // anlegen. Ich habe ohne Link gespeichert und konnte ihn nicht nachträglich einfügen“): „✏️“ macht aus der Zeile das Formular,
+  // gleich an ihrer Stelle (ohne Neuzeichnen, damit das iPhone die Tastatur öffnet). Entfernen steht jetzt dort (vorher „✕“ in der Zeile).
   const zeile = o => {
     const box = el("input", { type: "checkbox", checked: o.erledigt, "aria-label": `${o.name}: war ich` });
     box.onchange = () => { o.erledigt = box.checked; speichern(r, false); neuZeichnen(); };
-    const weg = el("button", { type: "button", class: "link", "aria-label": `„${o.name}“ entfernen` }, "✕");
-    weg.onclick = () => { r.orte = r.orte.filter(x => x !== o); speichern(r); neuZeichnen(); };
+    const aendern = el("button", { type: "button", class: "link ort-aendern", title: "Ändern", "aria-label": `„${o.name}“ ändern` }, "✏️");
     const oeffnen = o.link
       ? el("a", { class: "btn klein ort-oeffnen", href: o.link, target: "_blank", rel: "noopener noreferrer" }, "Öffnen")
       : el("a", { class: "btn klein ort-oeffnen", href: suchLink(o), target: "_blank", rel: "noopener noreferrer", title: "In Karten suchen", "aria-label": `${o.name} in Karten suchen` }, "📍 Suchen");
-    return el("div", { class: "ort-zeile" + (o.erledigt ? " erledigt" : "") },
+    const z = el("div", { class: "ort-zeile" + (o.erledigt ? " erledigt" : "") },
       el("label", {}, box, el("span", { class: "ort-text" }, el("span", { class: "ort-name" }, o.name),
         o.notiz ? el("span", { class: "ort-notiz" }, o.notiz) : null, o.link ? el("span", { class: "ort-link" }, "🔗 " + domain(o.link)) : null)),
-      oeffnen, weg);
+      oeffnen, aendern);
+    aendern.onclick = () => {
+      const zurueck = el("button", { type: "button", class: "btn" }, "Abbrechen"), weg = el("button", { type: "button", class: "btn" }, "🗑 Entfernen");
+      const f = formular(o, "✓ Speichern", w => {
+        // Ein anderer Name, den es schon gibt, kommt nicht doppelt
+        if (w.name.toLowerCase() !== o.name.toLowerCase() && r.orte.some(x => x !== o && x.name.toLowerCase() === w.name.toLowerCase())) return toast(`„${w.name}“ steht schon auf der Liste.`);
+        r.orte = r.orte.map(x => x === o ? { ...w, erledigt: o.erledigt } : x);
+        speichern(r); toast("Gespeichert"); neuZeichnen();
+      }, weg, zurueck);
+      const form = el("div", { class: "ort-aendern-form" }, el("strong", {}, "Ort ändern"), ...f.teile);
+      zurueck.onclick = () => form.replaceWith(z);
+      weg.onclick = () => {
+        if (!confirm(`„${o.name}“ entfernen?`)) return;
+        r.orte = r.orte.filter(x => x !== o); speichern(r); toast(`„${o.name}“ entfernt`); neuZeichnen();
+      };
+      z.replaceWith(form); f.name.focus();
+    };
+    return z;
   };
   const arten = [...new Set([...ORT_ARTEN, ...r.orte.map(o => o.art || SONST)])];
   const gruppen = arten.map(a => { const hier = r.orte.filter(o => (o.art || SONST) === a); return hier.length ? el("div", { class: "todo-gruppe" },

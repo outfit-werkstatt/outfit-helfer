@@ -5,14 +5,14 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
 import { renderStil, stilKurz } from "./stil.js?v=23";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=49";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=50";
 import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=35";
 import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=32";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
 import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=28";
 import { renderVinted } from "./vinted.js?v=22";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=17";
+import { renderKoffer } from "./koffer.js?v=18";
 import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=14";
 import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=14";
 import { renderKisten, kistenLaden } from "./umzug.js?v=14";
@@ -197,7 +197,8 @@ async function render() {
       neuKnopf(() => passtHatEtwas(t.nr), () => chatHatAntwort({ teil: t }), () => passtNeu(t.nr))), items, folders, stil, s.nr, url, n => go({ v: "teil", nr: n }), neuZeichnen);
   }
   // Koffer packen (seit 0.28): ohne id die Liste „Deine Reisen“, mit id eine Reise. Den Kopf baut koffer.js selbst (Titel = Name der Reise).
-  if (s.v === "koffer") return renderKoffer(box, (titel, unter) => kopf(titel, unter), s.id || null, items, stil, url, n => go({ v: "teil", nr: n }), neuZeichnen,
+  // Seit 0.49 mit Knopf oben rechts („✏️ Umbenennen“)
+  if (s.v === "koffer") return renderKoffer(box, (titel, unter, rechts) => kopf(titel, unter, rechts), s.id || null, items, stil, url, n => go({ v: "teil", nr: n }), neuZeichnen,
     { go, ersetze, back });
   // Sachen im Haushalt (seit 0.32): Übersicht, ein Ding, Papierkorb. Eigener Speicher, darum lädt haushalt.js selbst.
   if (["haushalt", "ding", "dingText", "dingKorb"].includes(s.v)) {

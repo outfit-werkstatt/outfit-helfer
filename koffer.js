@@ -7,10 +7,10 @@
 import { el, fill, toast, fehlerToast, field, choice, clean, mitInfo, info, beschreibung } from "./ui.js?v=22";
 import { getMeta, setMeta, nrText } from "./speicher.js?v=12";
 import { kandidaten, kofferPacken, kofferTage, kofferVorschlaege, kofferExtras, kofferMenge, platzVon, KOFFER_ANLAESSE, KOFFER_TAGE, KOFFER_PLATZ_NAME, TEMPERATUREN, WETTER } from "./regeln.js?v=24";
-import { chatgptPanel, chatMerkLeeren } from "./chatgpt.js?v=28";
+import { chatgptPanel, chatMerkLeeren, chatHatAntwort } from "./chatgpt.js?v=28";
 import { miniKachel } from "./passt.js?v=35";
 import { stilAktuell } from "./stil.js?v=23";
-import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen, klappe } from "./reiseplan.js?v=4";
+import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen, klappe } from "./reiseplan.js?v=5";
 
 const WASCHEN = "Ich kann waschen", HAND = "Nur Handgepäck";
 let popNr = null; // Nummer des gerade abgehakten Teils (ploppt beim nächsten Zeichnen kurz auf, seit 0.37)
@@ -42,11 +42,13 @@ let reiseOffen = false, chatOffen = false;
 // Ein eigenes Outfit ersetzt den Vorschlag von Chat bzw. App für seinen Tag. Seine Teile kommen in die Packliste und bleiben dort,
 // auch wenn App oder Chat neu packen. bearbeite = das Outfit, das gerade zusammengestellt wird (pro Sitzung, nur für diese Reise).
 const MAX_EIGENE = 30, MAX_EIGEN_TEILE = 12, MAX_EIGEN_TITEL = 40, MAX_TAG = 30;
-let bearbeite = null; // { id (Reise), index (-1 = neu), tag, titel, nrs, alle (auch Teile, die nicht im Koffer sind) }
-// Seit 0.48 (iPhone-Test 10.12.2026: „Beim Drücken geht's raus und dann wieder rein“): Ein gerade herausgenommenes Teil stand sofort
-// wieder als bester Vorschlag unter „Dazu nehmen“ in derselben Gruppe. Jetzt kommt es nicht mehr in „Dazu nehmen“, sondern unten in
-// „Gerade herausgenommen“ (zum Zurücklegen), solange „Teile ändern“ an ist.
-let rausGenommen = { id: null, nrs: [] };
+let bearbeite = null; // { id (Reise), index (-1 = neu), tag, titel, nrs }
+// „Teile ändern“ (seit 0.49, iPhone-Test 12.12.2026: „manchmal springen sie wieder rein“ und „ich hab nicht die Möglichkeit, mehrere
+// anzutippen und gleichzeitig zu löschen“): Teile antippen = auswählen (nichts verschiebt sich), unten „🗑 Herausnehmen“ für alle auf
+// einmal, danach „↺ Zurücklegen“. 0.48 zeigte herausgenommene Teile in „Gerade herausgenommen“ direkt unter der letzten Gruppe, das sah
+// aus, als wären sie wieder drin. nrs = ausgewählt, weg = in dieser Runde herausgenommen (nicht unter „Dazu nehmen“),
+// rueck = Stand vor dem letzten Herausnehmen (für „Zurücklegen“, bis sich sonst etwas ändert). Gilt, solange „Teile ändern“ an ist.
+let auswahl = { id: null, nrs: new Set(), weg: new Set(), rueck: null };
 const tagVon = titel => { const m = /^\s*Tag\s+(\d{1,2})\b/i.exec(titel || ""); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= MAX_TAG ? n : null; };
 const eigenTitel = o => [o.tag ? `Tag ${o.tag}` : null, o.titel].filter(Boolean).join(" · ") || "Eigenes Outfit";
 const neueId = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -164,6 +166,10 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   // Beim Packen (App oder Chat): vorhandene Einträge behalten, Anzahlen zur jetzigen Reise (ältere Reisen aus 0.30 hatten evtl. alte Zahlen)
   const extrasJetzt = () => koffer.extras ? extrasAnpassen(koffer.extras, e, e) : neueExtras(e);
   if (bearbeite && bearbeite.id !== koffer.id) bearbeite = null;
+  // Nach Packen, Übernehmen und Leeren ganz nach oben (seit 0.49, iPhone-Test 12.12.2026: „springt auf eine leere Seite, die ist ganz
+  // unten“). Beim Neuzeichnen bleibt sonst „Deine Reise“ an ihrer Stelle auf dem Bildschirm, und die steht nach dem Packen weit unten;
+  // darunter war nur noch die gehaltene Höhe der alten Seite.
+  const nachOben = () => Promise.resolve(neuZeichnen()).then(() => { const r = document.getElementById("rahmen"); if (r) r.scrollTop = 0; box.style.minHeight = ""; });
   const gibtEs = n => { const t = nachNr.get(n); return !!t && !t.geloescht && t.verkauf !== "verkauft"; };
   const mitEigenen = nrs => [...new Set([...nrs, ...koffer.eigene.flatMap(o => o.nrs).filter(gibtEs)])].slice(0, MAX_TEILE);
 
@@ -171,7 +177,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   // teile = Teile in der Packliste (vor dem Packen leer), plan = Vorschläge [{ titel, nrs }]
   function outfitsTeil(teile, plan) {
     const imKoffer = new Set(teile.map(t => t.nr)), b = bearbeite;
-    const oeffne = vorlage => { bearbeite = { id: koffer.id, index: -1, tag: null, titel: "", nrs: [], alle: !teile.length, ...vorlage }; neuZeichnen(); };
+    const oeffne = vorlage => { bearbeite = { id: koffer.id, index: -1, tag: null, titel: "", nrs: [], ...vorlage }; neuZeichnen(); };
     const knopf = (text, f, klasse = "btn") => { const k = el("button", { type: "button", class: klasse }, text); k.onclick = f; return k; };
     const kombi = (titel, nrs, ...unten) => {
       const ts = nrs.filter(gibtEs).map(n => nachNr.get(n));
@@ -187,7 +193,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
         if (!confirm(`„${eigenTitel(o)}“ entfernen?\n\nDie Teile bleiben in der Packliste.`)) return;
         koffer.eigene = koffer.eigene.filter((_, j) => j !== i); speichern(koffer); toast("Outfit entfernt"); neuZeichnen();
       }),
-      knopf("✏️ Ändern", () => oeffne({ index: i, tag: o.tag, titel: o.titel || "", nrs: o.nrs.filter(gibtEs), alle: o.nrs.some(n => !imKoffer.has(n)) || !teile.length })))));
+      knopf("✏️ Ändern", () => oeffne({ index: i, tag: o.tag, titel: o.titel || "", nrs: o.nrs.filter(gibtEs) })))));
 
     // Zusammenstellen: Tag (freiwillig), Name (freiwillig), Teile antippen
     let editor = null;
@@ -198,23 +204,34 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
       const titel = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_EIGEN_TITEL, value: b.titel, placeholder: "z. B. Abendessen", autocomplete: "off", enterKeyHint: "done", "aria-label": "Name des Outfits" });
       titel.oninput = () => { b.titel = titel.value; };
       titel.onkeydown = ev => { if (ev.key === "Enter") titel.blur(); };
-      const gewaehlt = new Set(b.nrs);
+      // Seit 0.49 gleich der ganze Kleiderschrank, nach Art sortiert (iPhone-Test 12.12.2026: „Ich dachte eher, man tippt Outfit erstellen
+      // und bekommt seinen ganzen Kleiderschrank. Daraus wählt man alles und sichert“). Vorher erst die Packliste und ein Knopf
+      // „Auch Teile, die noch nicht im Koffer sind“. Teile im Koffer stehen in jeder Gruppe vorn und haben ein 🧳.
+      // Antippen ohne Neuzeichnen (nur Haken und Zahl im Knopf ändern sich), damit bei einem großen Kleiderschrank nichts springt.
+      let speichernKnopf = null;
+      const zahlZeigen = () => { speichernKnopf.textContent = `✓ Outfit speichern${b.nrs.length ? ` (${b.nrs.length})` : ""}`; };
       const waehlKachel = t => {
-        const an = gewaehlt.has(t.nr);
-        const k = el("button", { type: "button", class: "teil mini" + (an ? " markiert" : ""), title: an ? "Wieder abwählen" : "Auswählen", "aria-pressed": an ? "true" : "false" },
-          el("span", { class: "bild" }, el("img", { src: bild(t.vorschau), alt: beschreibung(t), loading: "lazy" }), el("span", { class: "plakette" }, nrText(t.nr)), el("span", { class: "haken" }, an ? "✓" : "")),
+        const an = b.nrs.includes(t.nr), haken = el("span", { class: "haken" }, an ? "✓" : "");
+        const k = el("button", { type: "button", class: "teil mini" + (an ? " markiert" : ""), title: "Auswählen", "aria-pressed": an ? "true" : "false" },
+          el("span", { class: "bild" }, el("img", { src: bild(t.vorschau), alt: beschreibung(t), loading: "lazy" }), el("span", { class: "plakette" }, nrText(t.nr)), haken,
+            imKoffer.has(t.nr) ? el("span", { class: "nicht", title: "Schon in der Packliste" }, "🧳") : null),
           el("span", { class: "text" }, `Nr. ${nrText(t.nr)} – ${beschreibung(t)}`));
         k.onclick = () => {
-          if (an) b.nrs = b.nrs.filter(n => n !== t.nr);
-          else { if (b.nrs.length >= MAX_EIGEN_TEILE) return toast(`Höchstens ${MAX_EIGEN_TEILE} Teile pro Outfit.`); b.nrs = [...b.nrs, t.nr]; }
-          neuZeichnen();
+          const jetzt = !b.nrs.includes(t.nr);
+          if (jetzt && b.nrs.length >= MAX_EIGEN_TEILE) return toast(`Höchstens ${MAX_EIGEN_TEILE} Teile pro Outfit.`);
+          b.nrs = jetzt ? [...b.nrs, t.nr] : b.nrs.filter(n => n !== t.nr);
+          k.classList.toggle("markiert", jetzt); k.setAttribute("aria-pressed", jetzt ? "true" : "false"); haken.textContent = jetzt ? "✓" : "";
+          zahlZeigen();
         };
         return k;
       };
-      const ausKoffer = teile, sonst = b.alle ? pool.filter(t => !imKoffer.has(t.nr)) : [];
-      const alleWahl = teile.length ? choice({ options: ["Auch Teile, die noch nicht im Koffer sind"], selected: b.alle ? ["Auch Teile, die noch nicht im Koffer sind"] : [],
-        onChange: sel => { b.alle = sel.length > 0; neuZeichnen(); } }).el : null;
-      const speichernKnopf = knopf(`✓ Outfit speichern${b.nrs.length ? ` (${b.nrs.length})` : ""}`, () => {
+      const alleTeile = [...teile, ...pool.filter(t => !imKoffer.has(t.nr))];
+      const gruppen = [...new Set([...REIHE, ...alleTeile.map(platzVon)])].map(p => {
+        const hier = alleTeile.filter(t => platzVon(t) === p);
+        return hier.length ? el("div", { class: "koffer-gruppe" }, el("div", { class: "koffer-gruppe-kopf" }, KOFFER_PLATZ_NAME[p] || "Sonstiges", el("span", { class: "klappe-zahl" }, String(hier.length))),
+          el("div", { class: "kombi-teile" }, ...hier.map(waehlKachel))) : null;
+      });
+      speichernKnopf = knopf("", () => {
         const nrs = b.nrs.filter(gibtEs);
         if (!nrs.length) return toast("Tippe mindestens ein Teil an.");
         const neuIm = nrs.filter(n => !(koffer.nrs || []).includes(n));
@@ -229,14 +246,13 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
         toast(neuIm.length ? `Outfit gespeichert – ${neuIm.length} ${neuIm.length === 1 ? "Teil" : "Teile"} neu in der Packliste` : "Outfit gespeichert");
         neuZeichnen();
       }, "btn primary");
+      zahlZeigen();
       editor = el("div", { class: "panel eigen-outfit" },
         el("strong", {}, b.index >= 0 ? "Outfit ändern" : "Eigenes Outfit zusammenstellen"),
         field("Für welchen Tag?", "freiwillig. Ersetzt den Vorschlag für diesen Tag.", tagWahl),
         field("Name", "freiwillig", titel),
-        field("Teile antippen", ausKoffer.length ? "Aus deiner Packliste" : "Aus deinem Kleiderschrank. Was du wählst, kommt in die Packliste.",
-          el("div", {}, ausKoffer.length ? el("div", { class: "kombi-teile" }, ...ausKoffer.map(waehlKachel)) : null, alleWahl,
-            sonst.length ? el("div", { class: "kombi-teile eigen-mehr" }, ...sonst.map(waehlKachel)) : null,
-            b.alle && !sonst.length ? el("p", { class: "hint" }, "Im Kleiderschrank ist sonst nichts mehr.") : null)),
+        field("Teile antippen", teile.length ? "Aus deinem ganzen Kleiderschrank. 🧳 = schon in der Packliste, alles andere kommt beim Speichern dazu."
+          : "Aus deinem ganzen Kleiderschrank. Was du wählst, kommt in die Packliste.", el("div", {}, ...gruppen)),
         el("div", { class: "actions fest-unten" }, knopf("Abbrechen", () => { bearbeite = null; neuZeichnen(); }), speichernKnopf));
     }
 
@@ -292,18 +308,29 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
       extras: extrasJetzt(), quelle: "app", gepacktFuer: eingabenSchluessel(e), wegTage: [], keineVorschlaege: false });
     reiseOffen = false; aendern = false; speichern(koffer);
     toast(`${nrs.length} Teile eingepackt – jetzt abhaken, was im Koffer ist`);
-    neuZeichnen();
+    nachOben(); // oben steht jetzt die Packliste
   };
-  // Name der Reise (Wunsch 18.11.2026): gespeichert beim Verlassen des Felds; steht dann oben als Überschrift und in der Chat-Anfrage
-  const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, value: koffer.name || "", placeholder: "z. B. Kreta Sommer 2026",
-    autocomplete: "off", enterKeyHint: "done", "aria-label": "Name der Reise" });
-  name.onkeydown = ev => { if (ev.key === "Enter") name.blur(); };
-  name.onchange = () => { koffer.name = clean(name.value).slice(0, MAX_NAME) || null; speichern(koffer); neuZeichnen(); };
+  // Name der Reise (Wunsch 18.11.2026), steht oben als Überschrift und in der Chat-Anfrage. Seit 0.49 (iPhone-Test 12.12.2026: „Möglichkeit
+  // nach dem Speichern den Namen der Reise zu ändern“): Knopf „✏️ Umbenennen“ oben rechts statt eines Felds in „Deine Reise“, das nach dem
+  // Packen eingeklappt ganz unten stand. Das Feld erscheint gleich beim Antippen (ohne Neuzeichnen, damit das iPhone die Tastatur öffnet).
+  const umbenennenKnopf = el("button", { type: "button", class: "kopf-knopf" }, koffer.name ? "✏️ Umbenennen" : "✏️ Name geben");
+  const umbenennenZeigen = () => {
+    const da = box.querySelector(".reise-umbenennen");
+    if (da) { da.querySelector("input")?.focus(); return; }
+    const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, value: koffer.name || "", placeholder: "z. B. Kreta Sommer 2026",
+      autocomplete: "off", enterKeyHint: "done", "aria-label": "Name der Reise" });
+    const ok = el("button", { type: "button", class: "btn primary" }, "✓ Speichern"), weg = el("button", { type: "button", class: "btn" }, "Abbrechen");
+    const feld = el("div", { class: "panel reise-umbenennen" }, field("Name der Reise", "freiwillig", name), el("div", { class: "actions" }, weg, ok));
+    ok.onclick = () => { koffer.name = clean(name.value).slice(0, MAX_NAME) || null; speichern(koffer); toast(koffer.name ? `Heißt jetzt „${koffer.name}“` : "Name entfernt"); neuZeichnen(); };
+    weg.onclick = () => feld.remove();
+    name.onkeydown = ev => { if (ev.key === "Enter") ok.click(); else if (ev.key === "Escape") weg.click(); };
+    kopfEl.after(feld); name.focus(); name.select();
+  };
+  umbenennenKnopf.onclick = umbenennenZeigen;
   const ziel = el("input", { type: "text", class: "feld-eingabe", maxLength: 60, value: koffer.ziel || "", placeholder: "z. B. Rom", autocomplete: "off", enterKeyHint: "done", "aria-label": "Reiseziel" });
   ziel.onkeydown = ev => { if (ev.key === "Enter") ziel.blur(); };
   ziel.onchange = () => { koffer.ziel = zielPruefen(ziel.value); speichern(koffer); neuZeichnen(); };
   const reiseInhalt = [
-    field("Name der Reise", "freiwillig", name),
     // Reiseziel (seit 0.43 hier statt im Reiseplan): hilft bei „📍 Suchen“ und kommt in die Frage nach Tipps
     field("Wohin?", "freiwillig, z. B. Rom", ziel),
     field("Wie viele Tage?", null, einer(KOFFER_TAGE.map(String), e.tage ? String(e.tage) : null, x => aenderung({ tage: x ? Number(x) : null }))),
@@ -323,7 +350,9 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     // der nicht umbrach und die Seite breiter machte (iPhone-Test 18.11.2026: Seite ließ sich nach links wischen).
     reise = el("details", { class: "klappe", "data-anker": "reise", "data-anker-ruhig": "" }, el("summary", {}, el("span", {}, "Deine Reise"), el("span", { class: "klappe-zahl" }, "ändern")), el("div", { class: "panel" }, ...reiseInhalt));
     reise.open = reiseOffen; reise.ontoggle = () => { reiseOffen = reise.open; };
-  } else reise = el("div", { class: "panel", "data-anker": "reise", "data-anker-ruhig": "" }, el("strong", {}, "Deine Reise"), ...reiseInhalt);
+  // Vor dem Packen auch als Klappe (seit 0.49, iPhone-Test 12.12.2026: „Die Seite verlangt sozusagen einen Koffer zu packen, aber vielleicht
+  // möchte man nur die To-dos oder Orte nutzen. Zudem sollte auch dieser Bereich klappbar sein“). Offen oder zu merkt sich das Gerät.
+  } else reise = klappe("reise-neu", true, "🧳 Deine Reise & Koffer packen", kurzText(e) || null, el("div", { class: "panel" }, ...reiseInhalt));
   // Seit 0.41: To-dos und Reiseplan (reiseplan.js), in beiden Ansichten (vor und nach dem Packen)
   const entsorgen = f => { const alt = box.dispose; box.dispose = () => { alt?.(); f(); }; };
   const hilfe = { speichern, neuZeichnen, entsorgen }, todoEl = todoTeil(koffer, hilfe), planEl = orteTeil(koffer, hilfe);
@@ -341,14 +370,15 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
       extras: extrasJetzt(), quelle: "chat", gepacktFuer: eingabenSchluessel(e), wegTage: [], keineVorschlaege: false });
     aendern = false; chatOffen = false; speichern(koffer);
     toast(`${neu.length} Teile aus der Antwort eingepackt`);
-    Promise.resolve(neuZeichnen()).then(() => document.getElementById("rahmen")?.scrollTo(0, 0)); // oben steht jetzt die Packliste
+    nachOben(); // oben steht jetzt die Packliste
   } };
   const chat = chatgptPanel(items, stil, frage, t => miniKachel(t, bild, oeffnen));
-  let chatTeil = chat;
-  if (gepackt) {
-    chatTeil = el("details", { class: "klappe" }, el("summary", {}, el("span", {}, "💬 Mit ChatGPT oder Gemini packen")), chat);
-    chatTeil.open = chatOffen; chatTeil.ontoggle = () => { chatOffen = chatTeil.open; };
-  }
+  // Seit 0.49 auch vor dem Packen eine Klappe (vorher stand der ganze Chat-Bereich offen da, die Seite war sehr lang)
+  const chatTeil = el("details", { class: "klappe", "data-anker": "chat", "data-anker-ruhig": "" }, el("summary", {}, el("span", {}, "💬 Mit ChatGPT oder Gemini packen")), chat);
+  // Offen bleibt sie, solange die App auf die Antwort wartet (Schritt 3 „dran“, auch nach einem Neustart) und vor dem Packen mit einer
+  // Antwort, die noch nicht übernommen ist
+  chatTeil.open = chatOffen || !!chat.querySelector(".dran") || (!gepackt && chatHatAntwort(frage));
+  chatTeil.ontoggle = () => { chatOffen = chatTeil.open; };
 
   // Ganz unten: Kopie für eine neue Reise (z. B. nächstes Jahr wieder Kreta) und Löschen
   const kopieren = el("button", { type: "button", class: "btn" }, "📋 Als neue Reise kopieren");
@@ -360,8 +390,8 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
       wegTage: koffer.wegTage, keineVorschlaege: koffer.keineVorschlaege }));
     Object.assign(neu, kopie, { name: koffer.name ? `${koffer.name} (Kopie)`.slice(0, MAX_NAME) : null, gepackt: [],
       extras: koffer.extras ? koffer.extras.map(x => ({ text: x.text, gepackt: false, menge: x.menge ?? null, selbst: !!x.selbst, eigen: !!x.eigen })) : null });
-    speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du unter „Deine Reise“.");
-    reiseOffen = true; nav.ersetze({ v: "koffer", id: neu.id });
+    speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du oben mit „✏️ Umbenennen“.");
+    nav.ersetze({ v: "koffer", id: neu.id });
   };
   const loeschen = el("button", { type: "button", class: "btn" }, "🗑 Reise löschen");
   loeschen.onclick = () => {
@@ -370,7 +400,7 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     toast("Reise gelöscht"); nav.back();
   };
   const unten = leerReise(koffer) ? null : el("div", { class: "actions wrap" }, gepackt ? kopieren : null, loeschen);
-  const kopfEl = kopf(koffer.name || "Neue Reise", gepackt ? fuer || null : "Tipp an, wie lange und wofür, dann packt die App oder der Chat.");
+  const kopfEl = kopf(koffer.name || "Neue Reise", gepackt ? fuer || null : "Koffer packen lassen, To-dos abhaken, Orte merken: Tipp an, was du brauchst.", umbenennenKnopf);
 
   if (!gepackt) { fill(box, kopfEl, reise, chatTeil, pool.length ? outfitsTeil([], []) : null, todoEl, planEl, unten); return; }
 
@@ -378,7 +408,9 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const drin = koffer.nrs.map(n => nachNr.get(n)), fehlt = koffer.nrs.filter((n, i) => !drin[i] || drin[i].geloescht || drin[i].verkauf === "verkauft");
   const teile = drin.filter(t => t && !t.geloescht && t.verkauf !== "verkauft");
   const hak = new Set(koffer.gepackt), extras = koffer.extras || [];
-  const zahl = teile.filter(t => hak.has(t.nr)).length + extras.filter(x => x.gepackt).length, gesamt = teile.length + extras.length;
+  // Nur die Kleidung (seit 0.49, iPhone-Test 15.12.2026: „Wo sind die anderen aus der Packliste? Die Zahl passt nicht“): Vorher zählte
+  // „Außerdem einpacken“ mit, das seit 0.46 eine eigene Klappe mit eigener Zahl hat.
+  const zahl = teile.filter(t => hak.has(t.nr)).length, gesamt = teile.length;
   const kachel = (t, an, zeichen, onclick, titel) => {
     // Seit 0.37: das gerade abgehakte Teil ploppt nach dem Neuzeichnen kurz auf (app.css .pop)
     const pop = popNr === t.nr; if (pop) popNr = null;
@@ -391,20 +423,41 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     return b;
   };
   const umschalten = t => { hak.has(t.nr) ? hak.delete(t.nr) : hak.add(t.nr); koffer.gepackt = [...hak]; speichern(koffer, false); popNr = t.nr; neuZeichnen(); };
-  // Seit 0.47: Das Teil fällt auch aus den eigenen Outfits (ein leeres Outfit geht weg); die Vorschläge rechnet die App neu
-  const raus = t => {
-    const inEigenen = koffer.eigene.some(o => o.nrs.includes(t.nr));
-    if (inEigenen && !confirm(`Nr. ${nrText(t.nr)} steckt in einem deiner Outfits. Trotzdem aus dem Koffer nehmen?\n\nEs fällt dann auch aus dem Outfit.`)) return;
-    // Seit 0.48 bleiben die Tage aus dem Chat (vorher koffer.tage = null: Danach standen dort Vorschläge der App); das Teil fällt nur aus
-    // seinem Tag heraus (ausChat unten)
-    koffer.nrs = koffer.nrs.filter(n => n !== t.nr); koffer.gepackt = koffer.gepackt.filter(n => n !== t.nr);
-    koffer.eigene = koffer.eigene.map(o => ({ ...o, nrs: o.nrs.filter(n => n !== t.nr) })).filter(o => o.nrs.length);
-    rausGenommen.nrs = [t.nr, ...rausGenommen.nrs.filter(n => n !== t.nr)].slice(0, 12);
-    speichern(koffer); toast(`Nr. ${nrText(t.nr)} aus dem Koffer genommen`); neuZeichnen();
+  if (!aendern || auswahl.id !== koffer.id) auswahl = { id: koffer.id, nrs: new Set(), weg: new Set(), rueck: null };
+  const nrListe = nrs => nrs.map(n => "Nr. " + nrText(n)).join(", ");
+  const teileText = n => `${n} ${n === 1 ? "Teil" : "Teile"}`;
+  // Alle ausgewählten auf einmal heraus. Sie fallen auch aus den eigenen Outfits (seit 0.47, ein leeres Outfit geht weg).
+  // Die Tage aus dem Chat bleiben (seit 0.48), ein Teil fällt nur aus seinem Tag heraus (ausChat unten).
+  const herausnehmen = () => {
+    const nrs = teile.map(t => t.nr).filter(n => auswahl.nrs.has(n));
+    if (!nrs.length) return toast("Tippe zuerst die Teile an, die raus sollen.");
+    const inOutfits = nrs.filter(n => koffer.eigene.some(o => o.nrs.includes(n)));
+    if (inOutfits.length && !confirm(`${nrListe(inOutfits)} ${inOutfits.length === 1 ? "steckt" : "stecken"} in deinen Outfits. Trotzdem herausnehmen?\n\n${inOutfits.length === 1 ? "Es fällt" : "Sie fallen"} dann auch aus den Outfits.`)) return;
+    const raus = new Set(nrs), vorher = JSON.stringify(koffer.eigene);
+    const rueck = { nrs, reihe: [...koffer.nrs], gepackt: koffer.gepackt.filter(n => raus.has(n)), eigene: JSON.parse(vorher) };
+    koffer.nrs = koffer.nrs.filter(n => !raus.has(n)); koffer.gepackt = koffer.gepackt.filter(n => !raus.has(n));
+    koffer.eigene = koffer.eigene.map(o => ({ ...o, nrs: o.nrs.filter(n => !raus.has(n)) })).filter(o => o.nrs.length);
+    rueck.eigeneNachher = JSON.stringify(koffer.eigene); auswahl.rueck = rueck;
+    nrs.forEach(n => auswahl.weg.add(n)); auswahl.nrs.clear();
+    speichern(koffer); toast(`${teileText(nrs.length)} aus dem Koffer genommen`); neuZeichnen();
+  };
+  // Legt nur die eben herausgenommenen Teile zurück (mit Haken); die Outfits nur, wenn sie seitdem niemand geändert hat
+  const zuruecklegen = () => {
+    const r = auswahl.rueck;
+    if (!r) return;
+    const da = new Set(koffer.nrs), neu = r.nrs.filter(n => !da.has(n) && gibtEs(n));
+    if (koffer.nrs.length + neu.length > MAX_TEILE) return toast(`Höchstens ${MAX_TEILE} Teile.`);
+    // An ihre alte Stelle (dieselbe Reihenfolge wie vorher), was inzwischen dazukam, dahinter
+    const zurueck = new Set([...koffer.nrs, ...neu]), alt = new Set(r.reihe);
+    koffer.nrs = [...r.reihe.filter(n => zurueck.has(n)), ...koffer.nrs.filter(n => !alt.has(n))];
+    koffer.gepackt = [...new Set([...koffer.gepackt, ...r.gepackt.filter(n => neu.includes(n))])];
+    if (JSON.stringify(koffer.eigene) === r.eigeneNachher) koffer.eigene = r.eigene;
+    r.nrs.forEach(n => auswahl.weg.delete(n)); auswahl.rueck = null;
+    speichern(koffer); toast(`${teileText(neu.length)} wieder eingepackt`); neuZeichnen();
   };
   const dazu = t => {
     if (koffer.nrs.length >= MAX_TEILE) return toast(`Höchstens ${MAX_TEILE} Teile.`);
-    koffer.nrs = [...koffer.nrs, t.nr]; rausGenommen.nrs = rausGenommen.nrs.filter(n => n !== t.nr);
+    koffer.nrs = [...koffer.nrs, t.nr]; auswahl.weg.delete(t.nr); auswahl.rueck = null; // „Zurücklegen“ gilt nur direkt danach
     speichern(koffer); toast(`Nr. ${nrText(t.nr)} eingepackt`); neuZeichnen();
   };
   // „Koffer leeren“ (seit 0.48, iPhone-Test 10.12.2026): alle Teile und Outfits raus, die Reise ist wieder ungepackt.
@@ -412,39 +465,70 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   const leeren = () => {
     if (!confirm("Koffer leeren?\n\nAlle Teile, Haken und Outfits kommen aus dem Koffer. „Außerdem einpacken“, To-dos und Orte bleiben.")) return;
     Object.assign(koffer, { nrs: null, gepackt: [], tage: null, luecken: [], tipps: [], quelle: null, gepacktFuer: null, eigene: [], wegTage: [], keineVorschlaege: false });
-    aendern = false; rausGenommen = { id: null, nrs: [] }; bearbeite = null; speichern(koffer);
-    toast("Koffer geleert"); Promise.resolve(neuZeichnen()).then(() => document.getElementById("rahmen")?.scrollTo(0, 0));
+    aendern = false; auswahl = { id: null, nrs: new Set(), weg: new Set(), rueck: null }; bearbeite = null; speichern(koffer);
+    toast("Koffer geleert"); nachOben();
   };
-  if (!aendern || rausGenommen.id !== koffer.id) rausGenommen = { id: koffer.id, nrs: [] };
-  const gerade = new Set(rausGenommen.nrs);
+  // Auswählen ohne Neuzeichnen: Die Kachel bekommt nur ihren Haken, nichts rutscht
+  let leisteAktualisieren = () => {};
+  const waehlKachel = t => {
+    const an = auswahl.nrs.has(t.nr), k = kachel(t, an, an ? "✓" : "", null, "Zum Herausnehmen antippen");
+    k.onclick = () => {
+      const jetzt = !auswahl.nrs.has(t.nr);
+      jetzt ? auswahl.nrs.add(t.nr) : auswahl.nrs.delete(t.nr);
+      k.classList.toggle("markiert", jetzt); k.setAttribute("aria-pressed", jetzt ? "true" : "false"); k.querySelector(".haken").textContent = jetzt ? "✓" : "";
+      leisteAktualisieren();
+    };
+    return k;
+  };
   const plaetze = [...new Set([...REIHE, ...teile.map(platzVon)])];
   const zeigen = aendern ? plaetze.filter(p => teile.some(t => platzVon(t) === p) || pool.some(t => platzVon(t) === p && ["oben", "unten", "ganz", "lage", "schuh", "tasche", "bade"].includes(p)))
     : plaetze.filter(p => teile.some(t => platzVon(t) === p));
   const gruppen = zeigen.map(p => {
     const hier = teile.filter(t => platzVon(t) === p);
-    const vorschlaege = aendern ? kofferVorschlaege(p, teile, pool.filter(t => !gerade.has(t.nr)), e, mitStil) : [];
+    const vorschlaege = aendern ? kofferVorschlaege(p, teile, pool.filter(t => !auswahl.weg.has(t.nr)), e, mitStil) : [];
     return el("div", { class: "koffer-gruppe" },
       el("div", { class: "koffer-gruppe-kopf" }, KOFFER_PLATZ_NAME[p] || "Sonstiges", el("span", { class: "klappe-zahl" }, String(hier.length))),
-      hier.length ? el("div", { class: "kombi-teile" }, ...hier.map(t => aendern ? kachel(t, false, "✕", () => raus(t), "Aus dem Koffer nehmen") : kachel(t, hak.has(t.nr), hak.has(t.nr) ? "✓" : "", () => umschalten(t), "Abhaken"))) : null,
+      hier.length ? el("div", { class: "kombi-teile" }, ...hier.map(t => aendern ? waehlKachel(t) : kachel(t, hak.has(t.nr), hak.has(t.nr) ? "✓" : "", () => umschalten(t), "Abhaken"))) : null,
       vorschlaege.length ? el("div", { class: "note" }, "Dazu nehmen:") : null,
       vorschlaege.length ? el("div", { class: "kombi-teile" }, ...vorschlaege.map(t => kachel(t, false, "＋", () => dazu(t), "Einpacken"))) : null);
   });
-  const aendernKnopf = el("button", { type: "button", class: "btn" }, aendern ? "Fertig mit Ändern" : "✏️ Teile ändern");
-  aendernKnopf.onclick = () => { aendern = !aendern; neuZeichnen(); };
-  const leerenKnopf = aendern ? el("button", { type: "button", class: "btn" }, "🗑 Koffer leeren") : null;
-  if (leerenKnopf) leerenKnopf.onclick = leeren;
-  const zurueck = aendern ? rausGenommen.nrs.map(n => nachNr.get(n)).filter(t => t && gibtEs(t.nr) && !koffer.nrs.includes(t.nr)) : [];
-  const zurueckEl = zurueck.length ? el("div", { class: "koffer-gruppe" },
-    el("div", { class: "koffer-gruppe-kopf" }, "Gerade herausgenommen", el("span", { class: "klappe-zahl" }, String(zurueck.length))),
-    el("p", { class: "hint" }, "Tippe ein Teil an, um es wieder einzupacken."),
-    el("div", { class: "kombi-teile" }, ...zurueck.map(t => kachel(t, false, "↺", () => dazu(t), "Wieder einpacken")))) : null;
+  const aendernKnopf = el("button", { type: "button", class: "btn" }, "✏️ Teile ändern");
+  aendernKnopf.onclick = () => { aendern = true; neuZeichnen(); };
+  const leerenKnopf = el("button", { type: "button", class: "btn" }, "🗑 Koffer leeren");
+  leerenKnopf.onclick = leeren;
+  // Leiste unten (klebt am Bildschirmrand, solange die Packliste zu sehen ist), wie „Auswählen“ im Kleiderschrank
+  let leiste = null;
+  if (aendern) {
+    const zahlEl = el("span", {}), alleKnopf = el("button", { type: "button", class: "link" });
+    const rausKnopf = el("button", { type: "button", class: "btn klein primary" });
+    rausKnopf.onclick = herausnehmen;
+    const rueckKnopf = auswahl.rueck ? el("button", { type: "button", class: "btn klein" }, `↺ Zurücklegen (${auswahl.rueck.nrs.length})`) : null;
+    if (rueckKnopf) rueckKnopf.onclick = zuruecklegen;
+    const fertigKnopf = el("button", { type: "button", class: "btn klein" }, "Fertig");
+    fertigKnopf.onclick = () => { aendern = false; neuZeichnen(); };
+    const alleDrin = () => teile.length > 0 && teile.every(t => auswahl.nrs.has(t.nr));
+    alleKnopf.onclick = () => {
+      const an = !alleDrin();
+      teile.forEach(t => an ? auswahl.nrs.add(t.nr) : auswahl.nrs.delete(t.nr));
+      neuZeichnen();
+    };
+    leisteAktualisieren = () => {
+      const n = teile.filter(t => auswahl.nrs.has(t.nr)).length;
+      zahlEl.textContent = n ? `${teileText(n)} ausgewählt` : "Tippe an, was raus soll";
+      rausKnopf.textContent = n ? `🗑 ${teileText(n)} herausnehmen` : "🗑 Herausnehmen"; rausKnopf.disabled = !n;
+      alleKnopf.textContent = alleDrin() ? "Keine auswählen" : "Alle auswählen";
+    };
+    leisteAktualisieren();
+    leiste = el("div", { class: "leiste" }, el("div", { class: "leiste-kopf" }, zahlEl, teile.length ? alleKnopf : null),
+      el("div", { class: "actions wrap" }, rausKnopf, rueckKnopf, fertigKnopf));
+  }
   const reiseGeaendert = koffer.gepacktFuer && koffer.gepacktFuer !== eingabenSchluessel(e);
   const fuellung = el("div", {}); fuellung.style.width = `${gesamt ? Math.round(100 * zahl / gesamt) : 0}%`;
   const balken = el("div", { class: "bar" }, fuellung);
   // data-anker-ruhig (seit 0.41): Beim Abhaken bleibt die Liste an ihrer Stelle, ohne Leuchten
   // Seit 0.46 als Klappe (reiseplan.js klappe), Zahl „eingepackt von allen“ in der Überschrift
   const liste = klappe("liste", true, "🧳 Packliste", `${zahl} von ${gesamt}`, el("div", { class: "panel" }, balken,
-    el("p", { class: "hint" }, aendern ? "Tippe ein Teil an, um es herauszunehmen, oder ein Teil bei „Dazu nehmen“, um es einzupacken."
+    el("p", { class: "hint" }, aendern ? "Tippe die Teile an, die raus sollen, dann unten „Herausnehmen“. Ein Teil bei „Dazu nehmen“ packt ein Tippen gleich ein."
       : `Tippe ein Teil an, wenn es im Koffer ist.${koffer.quelle === "chat" ? " Diese Liste stammt aus deiner Chat-Antwort." : ""}`),
     // Mit Knopf gleich hier (seit 0.31, Durchsicht 19.11.2026): Vorher hieß es „oben … dort“, aber „Deine Reise“ steht unten und ist eingeklappt
     reiseGeaendert ? el("div", {}, el("p", { class: "hint" }, koffer.quelle === "chat"
@@ -455,8 +539,8 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
     // Seit 0.34: Verliehenes bleibt auf der Liste (kommt ja zurück), aber mit Hinweis
     teile.some(t => t.verliehen) ? el("p", { class: "hint" }, `🤝 ${teile.filter(t => t.verliehen).map(t => `Nr. ${nrText(t.nr)} (an ${t.verliehen.an})`).join(", ")} ${teile.filter(t => t.verliehen).length === 1 ? "ist" : "sind"} gerade verliehen.`) : null,
     ...koffer.luecken.map(x => el("p", { class: "hint" }, "⚠️ " + x)),
-    ...gruppen, zurueckEl,
-    el("div", { class: "actions wrap" }, aendernKnopf, leerenKnopf)));
+    ...gruppen,
+    el("div", { class: "actions wrap" }, aendern ? null : aendernKnopf, aendern ? leerenKnopf : null), leiste));
 
   // --- Outfit pro Tag (aus der Chat-Antwort, sonst von der App aus genau diesen Teilen) ---
   // Tage aus dem Chat: Teile, die nicht mehr im Koffer sind (z. B. inzwischen im Papierkorb), fallen nur aus ihrem Tag heraus (seit 0.31;
