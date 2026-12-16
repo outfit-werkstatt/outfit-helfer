@@ -13,9 +13,9 @@ import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=24";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
 import { kleiderschrankSchritt } from "./chatgpt.js?v=29";
 import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=10";
-import { reisenPruefen } from "./koffer.js?v=19";
-import { dingPruefen } from "./haushalt.js?v=15";
-import { kistenPruefen } from "./umzug.js?v=15";
+import { reisenPruefen } from "./koffer.js?v=20";
+import { dingPruefen } from "./haushalt.js?v=16";
+import { kistenPruefen } from "./umzug.js?v=16";
 import { wunschPruefen } from "./wunsch.js?v=3";
 import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=7";
 

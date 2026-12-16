@@ -4,7 +4,8 @@
 // Seit 0.28 (Wunsch 18.11.2026, „Kreta Sommer 2026“): mehrere Reisen mit Namen, jede mit eigener Packliste, eigenen Haken und eigener
 // Chat-Antwort. Gespeichert in meta „reisen“ und in der Sicherung (mit Namen sind sie etwas zum Behalten, z. B. als Vorlage fürs nächste Jahr).
 // Seit 0.50 (Ideen vom 16.12.2026): Die Reise ist eine Seite mit Kacheln, jeder Bereich hat sein eigenes Fenster; Outfits ohne Tage;
-// ein Foto für die Reise.
+// ein Foto für die Reise. Seit 0.51 (iPhone-Test 16.12.2026): oben zwei Foto-Kacheln, darunter eine Liste; Foto, Name, Kopieren und
+// Löschen im Fenster „Bearbeiten“.
 // Texte nur per textContent/DOM, nie per innerHTML (Name und eigene Einträge sind eingetippter Text).
 import { el, fill, toast, fehlerToast, field, choice, clean, mitInfo, info, beschreibung, zeigeGross } from "./ui.js?v=23";
 import { getMeta, setMeta, nrText, getReiseFoto, setReiseFoto, reiseFotoKopieren } from "./speicher.js?v=13";
@@ -14,6 +15,7 @@ import { miniKachel } from "./passt.js?v=36";
 import { stilAktuell } from "./stil.js?v=24";
 import { todoTeil, orteTeil, todosPruefen, ortePruefen, orteAusPlan, zielPruefen } from "./reiseplan.js?v=6";
 import { loadImage, alsJpg } from "./ki.js?v=9";
+import { zeichen } from "./zeichen.js?v=2";
 
 const WASCHEN = "Ich kann waschen", HAND = "Nur Handgepäck";
 let popNr = null; // Nummer des gerade abgehakten Teils (ploppt beim nächsten Zeichnen kurz auf, seit 0.37)
@@ -161,7 +163,8 @@ function tageVon(teile, e, mitStil) {
 // Die Reise ist eine Seite mit Kacheln wie die Startseite. Jede Kachel öffnet ihren Bereich in einem eigenen Fenster. fenster = welches
 // Fenster offen ist (null = die Seite der Reise), steht im Verlauf („‹ Zurück“ führt zur Reise) und wird über einen Neustart gemerkt
 // (schrank.js sitzungMerken, geprüft mit dieser Liste).
-export const REISE_FENSTER = ["angaben", "packliste", "outfits", "extras", "todo", "orte", "chat"];
+// Seit 0.51 dazu „bearbeiten“ (Foto, Name, Kopieren, Löschen).
+export const REISE_FENSTER = ["angaben", "packliste", "outfits", "extras", "todo", "orte", "chat", "bearbeiten"];
 // Foto für die Reise (seit 0.50): wie das Foto vom Look neu gezeichnet (groß und Vorschau), damit nur ein sauberes JPG gespeichert wird
 async function fotoAusDatei(datei) {
   const img = await loadImage(datei);
@@ -170,14 +173,22 @@ async function fotoAusDatei(datei) {
     return { gross: await gross.arrayBuffer(), klein: await klein.arrayBuffer() };
   } finally { URL.revokeObjectURL(img.src); }
 }
-// Kachel auf der Seite der Reise: Fotos der Teile (ab 4 als Mosaik, sonst eins) oder ein großes Zeichen, darunter Name und Stand.
-// hervor = etwas wartet (z. B. die Antwort vom Chat)
-function reiseKachel(name, stand, teile, zeichen, bild, onclick, hervor = false) {
+// Kachel auf der Seite der Reise (seit 0.51 nur noch Packliste bzw. Koffer packen und Outfits): Fotos der Teile (ab 4 als Mosaik,
+// sonst eins) oder ein Strich-Symbol (zeichen.js), darunter Name und Stand. hervor = etwas wartet (z. B. die Antwort vom Chat)
+function reiseKachel(name, stand, teile, symbol, bild, onclick, hervor = false) {
   const fotos = teile.length >= 4 ? teile.slice(0, 4) : teile.slice(0, 1);
   return el("button", { type: "button", class: "kachel reise-kachel" + (hervor ? " hervor" : ""), onclick },
     fotos.length ? el("span", { class: fotos.length === 1 ? "mosaik eins" : "mosaik" }, ...fotos.map(t => el("img", { src: bild(t.vorschau), alt: "", loading: "lazy" })))
-      : el("span", { class: "mosaik leer", "aria-hidden": "true" }, zeichen),
+      : el("span", { class: "mosaik leer", "aria-hidden": "true" }, zeichen(symbol)),
     el("span", { class: "name" }, name), stand ? el("span", { class: "anzahl" }, stand) : null);
+}
+// Zeile in der Liste unter den Kacheln (seit 0.51, iPhone-Test 16.12.2026: „Die Seite sieht irgendwie hässlich aus“ – vorher war jeder
+// Bereich eine große Kachel mit kleinem Emoji, das wirkte wie Platzhalter, und es passten nur vier auf den Bildschirm). Wie in den
+// iPhone-Einstellungen: Symbol, Name, rechts der Stand, ›
+function reiseZeile(name, stand, symbol, onclick, hervor = false) {
+  return el("button", { type: "button", class: "reise-zeile" + (hervor ? " hervor" : ""), onclick },
+    el("span", { class: "reise-zeile-sym", "aria-hidden": "true" }, zeichen(symbol)), el("span", { class: "reise-zeile-name" }, name),
+    stand ? el("span", { class: "reise-zeile-stand" }, stand) : null, el("span", { class: "reise-zeile-pfeil", "aria-hidden": "true" }, "›"));
 }
 
 // id = die geöffnete Reise (ohne id: Liste „Deine Reisen“). kopf(titel, unter, rechts) baut den Kopf mit „‹ Zurück“ (schrank.js).
@@ -274,7 +285,9 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
 
   const hilfe = { speichern, neuZeichnen, entsorgen };
   const fensterKopf = titel => kopf(titel, reiseName);
-  if (fenster === "angaben") return fill(box, fensterKopf(gepackt ? "⚙️ Reise ändern" : "🧳 Koffer packen"), angabenTeil());
+  // „Tage und Wetter“ statt „Reise ändern“ (seit 0.51: neben „Bearbeiten“ wäre sonst unklar, was wo geändert wird)
+  if (fenster === "angaben") return fill(box, fensterKopf(gepackt ? "🌤 Tage und Wetter" : "🧳 Koffer packen"), angabenTeil());
+  if (fenster === "bearbeiten") return fill(box, fensterKopf("✏️ Reise bearbeiten"), ...bearbeitenTeil());
   if (fenster === "packliste") return packlisteZeigen();
   if (fenster === "outfits") return bearbeite ? fill(box, fensterKopf(bearbeite.index >= 0 ? "👗 Outfit ändern" : "👗 Outfit zusammenstellen"), editorTeil(bearbeite))
     : fill(box, fensterKopf("👗 Outfits"), ...outfitsTeil());
@@ -284,72 +297,89 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
   if (fenster === "chat") return fill(box, fensterKopf("💬 Mit ChatGPT oder Gemini"), chatgptPanel(items, stil, frage, t => miniKachel(t, bild, oeffnen)));
   return seiteZeigen();
 
-  /* ----- Die Seite der Reise: Kopf, Foto, Kacheln, unten Foto, Kopieren und Löschen ----- */
+  /* ----- Die Seite der Reise: Kopf mit „Bearbeiten“, Foto, zwei Kacheln, darunter die Liste ----- */
   function seiteZeigen() {
     // Wer zur Reise zurückgeht, beendet „Teile ändern“ und ein halb zusammengestelltes Outfit
     aendern = false; bearbeite = null;
-    // Name der Reise (Wunsch 18.11.2026), steht oben als Überschrift und in der Chat-Anfrage. Seit 0.49 (iPhone-Test 12.12.2026: „Möglichkeit
-    // nach dem Speichern den Namen der Reise zu ändern“): Knopf „✏️ Umbenennen“ oben rechts. Das Feld erscheint gleich beim Antippen
-    // (ohne Neuzeichnen, damit das iPhone die Tastatur öffnet).
-    const umbenennenKnopf = el("button", { type: "button", class: "kopf-knopf" }, koffer.name ? "✏️ Umbenennen" : "✏️ Name geben");
+    // „Bearbeiten“ oben rechts (seit 0.51, iPhone-Test 16.12.2026: „Foto für die Reise da unten macht keinen Sinn, unter Umbenennen macht
+    // es mehr Sinn, und statt Umbenennen kann man was anderes nehmen“): öffnet ein Fenster mit Foto, Name, Kopieren und Löschen.
+    // Vorher (0.49/0.50) „✏️ Umbenennen“ mit Feld direkt auf der Seite, Foto/Kopieren/Löschen als Knöpfe ganz unten.
+    const bearbeitenKnopf = el("button", { type: "button", class: "kopf-knopf" }, "Bearbeiten");
+    bearbeitenKnopf.onclick = () => zuFenster("bearbeiten");
     const unter = [koffer.ziel, kurzText(e)].filter(Boolean).join(" · ") || "Tippe an, was du brauchst: Koffer packen, To-dos, Orte.";
-    const kopfEl = kopf(reiseName, unter, umbenennenKnopf);
-    umbenennenKnopf.onclick = () => {
-      const da = box.querySelector(".reise-umbenennen");
-      if (da) { da.querySelector("input")?.focus(); return; }
-      const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, value: koffer.name || "", placeholder: "z. B. Kreta Sommer 2026",
-        autocomplete: "off", enterKeyHint: "done", "aria-label": "Name der Reise" });
-      const ok = el("button", { type: "button", class: "btn primary" }, "✓ Speichern"), zurueck = el("button", { type: "button", class: "btn" }, "Abbrechen");
-      const feld = el("div", { class: "panel reise-umbenennen" }, field("Name der Reise", "freiwillig", name), el("div", { class: "actions" }, zurueck, ok));
-      ok.onclick = () => { koffer.name = clean(name.value).slice(0, MAX_NAME) || null; speichern(koffer); toast(koffer.name ? `Heißt jetzt „${koffer.name}“` : "Name entfernt"); neuZeichnen(); };
-      zurueck.onclick = () => feld.remove();
-      name.onkeydown = ev => { if (ev.key === "Enter") ok.click(); else if (ev.key === "Escape") zurueck.click(); };
-      kopfEl.after(feld); name.focus(); name.select();
-    };
 
-    // Foto der Reise (seit 0.50) als breites Bild oben; die Höhe steht schon vor dem Laden fest, damit nichts springt
-    let fotoBox = null;
-    if (koffer.foto) {
-      fotoBox = el("div", { class: "reise-foto" });
-      getReiseFoto(koffer.id).then(b => {
-        if (!b) { fotoBox.remove(); return; }
-        const u = bild(b), img = el("img", { src: u, alt: "Foto der Reise" });
-        img.onclick = () => zeigeGross(u, "Foto der Reise");
-        fotoBox.append(img);
-      }).catch(err => console.error(err));
-    }
+    // Oben zwei Kacheln mit Fotos (vor dem Packen „Koffer packen“ statt der Packliste), darunter alles andere als Liste (seit 0.51)
+    const lang = (n, von, wort) => von ? (n === von ? `✓ alles ${wort}` : `${n} von ${von} ${wort}`) : null;
+    const kurz = (n, von) => von ? (n === von ? "✓ alles" : `${n} von ${von}`) : null;
+    const todosFertig = koffer.todos.filter(x => x.erledigt).length;
+    const wartet = chatWartet(frage), antwortDa = !gepackt && chatHatAntwort(frage);
+    // Kurz, damit „Mit dem Chat packen“ in eine Zeile passt (seit 0.51)
+    const chatStand = wartet ? "wartet" : antwortDa ? "Antwort da" : koffer.quelle === "chat" ? "✓ gepackt" : null;
+    const outfitZahl = koffer.eigene.length + vorschlaege.length;
+    const outfitFotos = (koffer.eigene[0]?.nrs || vorschlaege[0]?.nrs || []).filter(gibtEs).map(n => nachNr.get(n));
+    const kacheln = [
+      gepackt ? reiseKachel("Packliste", lang(zahl, gesamt, "eingepackt") || "leer", teile, "koffer", bild, () => zuFenster("packliste"))
+        : reiseKachel("Koffer packen", kurzText(e) || "Tage, Wetter, Pläne", [], "koffer", bild, () => zuFenster("angaben")),
+      reiseKachel("Outfits", outfitZahl ? `${outfitZahl} ${outfitZahl === 1 ? "Outfit" : "Outfits"}` : "selbst zusammenstellen", outfitFotos, "buegel", bild, () => zuFenster("outfits"))];
+    const z = {
+      extras: koffer.extras ? reiseZeile("Außerdem einpacken", kurz(extras.filter(x => x.gepackt).length, extras.length), "flasche", () => zuFenster("extras")) : null,
+      todo: reiseZeile("Zu erledigen", kurz(todosFertig, koffer.todos.length), "haken", () => zuFenster("todo")),
+      orte: reiseZeile("Orte & Ideen", koffer.orte.length ? String(koffer.orte.length) : null, "nadel", () => zuFenster("orte")),
+      chat: reiseZeile("Mit dem Chat packen", chatStand, "blase", () => zuFenster("chat"), wartet || antwortDa),
+      angaben: gepackt ? reiseZeile("Tage und Wetter", kurzText(e) || null, "wolke", () => zuFenster("angaben")) : null };
+    const zeilen = gepackt ? [z.extras, z.todo, z.orte, z.chat, z.angaben] : [z.chat, z.todo, z.orte, z.extras];
+    fill(box, kopf(reiseName, unter, bearbeitenKnopf), koffer.foto ? reiseFotoBox() : null,
+      el("div", { class: "kacheln reise-kacheln" }, ...kacheln), el("div", { class: "reise-liste" }, ...zeilen.filter(Boolean)));
+  }
+
+  // Foto der Reise (seit 0.50) als breites Bild; die Höhe steht schon vor dem Laden fest, damit nichts springt. Antippen = groß ansehen
+  function reiseFotoBox() {
+    const fotoBox = el("div", { class: "reise-foto" });
+    getReiseFoto(koffer.id).then(b => {
+      if (!b) { fotoBox.remove(); return; }
+      const u = bild(b), img = el("img", { src: u, alt: "Foto der Reise" });
+      img.onclick = () => zeigeGross(u, "Foto der Reise");
+      fotoBox.append(img);
+    }).catch(err => console.error(err));
+    return fotoBox;
+  }
+
+  /* ----- Fenster „Bearbeiten“ (seit 0.51): Foto, Name, Kopieren und Löschen an einer Stelle ----- */
+  function bearbeitenTeil() {
     const fotoEingabe = el("input", { type: "file", accept: "image/*", hidden: true });
     fotoEingabe.onchange = async () => {
       const datei = fotoEingabe.files[0]; fotoEingabe.value = "";
       if (!datei) return;
-      try { await setReiseFoto(koffer.id, await fotoAusDatei(datei)); koffer.foto = true; await speichern(koffer); toast("Foto gespeichert"); nachOben(); }
+      try { await setReiseFoto(koffer.id, await fotoAusDatei(datei)); koffer.foto = true; await speichern(koffer); toast("Foto gespeichert"); neuZeichnen(); }
       catch (err) { fehlerToast("Foto ging nicht", err); console.error(err); }
     };
-    const fotoKnopf = el("label", { class: "btn datei" }, koffer.foto ? "📷 Foto ändern" : "📷 Foto für die Reise", fotoEingabe);
-    const fotoWeg = koffer.foto ? knopf("Foto entfernen", async () => {
-      if (!confirm("Foto der Reise entfernen?")) return;
-      try { await setReiseFoto(koffer.id, null); koffer.foto = false; await speichern(koffer); neuZeichnen(); } catch (err) { fehlerToast("Hat nicht geklappt", err); }
-    }) : null;
+    // Ohne Foto: ein gestrichelter Platz zum Antippen; mit Foto: das Foto, darunter ändern und entfernen
+    const fotoTeil = koffer.foto
+      ? el("div", { class: "reise-foto-teil" }, reiseFotoBox(), el("div", { class: "actions" }, el("label", { class: "btn datei" }, "📷 Foto ändern", fotoEingabe),
+          knopf("Foto entfernen", async () => {
+            if (!confirm("Foto der Reise entfernen?")) return;
+            try { await setReiseFoto(koffer.id, null); koffer.foto = false; await speichern(koffer); neuZeichnen(); } catch (err) { fehlerToast("Hat nicht geklappt", err); }
+          })))
+      : el("label", { class: "reise-foto leer" }, zeichen("kamera"), el("span", { class: "reise-foto-text" }, "Foto für die Reise"),
+          el("span", { class: "hint" }, "z. B. vom Reiseziel – es steht dann oben auf der Reise"), fotoEingabe);
 
-    // Kacheln: vor dem Packen zuerst „Koffer packen“ und der Chat, danach zuerst die Packliste
-    const stand = (n, von, wort) => von ? (n === von ? `✓ alles ${wort}` : `${n} von ${von} ${wort}`) : null;
-    const todosFertig = koffer.todos.filter(x => x.erledigt).length;
-    const wartet = chatWartet(frage), antwortDa = !gepackt && chatHatAntwort(frage);
-    const chatStand = wartet ? "wartet auf die Antwort" : antwortDa ? "Antwort übernehmen" : koffer.quelle === "chat" ? "Packliste vom Chat" : "Anfrage kopieren";
-    const outfitZahl = koffer.eigene.length + vorschlaege.length;
-    const outfitFotos = (koffer.eigene[0]?.nrs || vorschlaege[0]?.nrs || []).filter(gibtEs).map(n => nachNr.get(n));
-    const k = {
-      packliste: gepackt ? reiseKachel("Packliste", stand(zahl, gesamt, "eingepackt") || "leer", teile, "🧳", bild, () => zuFenster("packliste")) : null,
-      angaben: reiseKachel(gepackt ? "Reise ändern" : "Koffer packen", kurzText(e) || "Tage, Wetter, Pläne", [], gepackt ? "⚙️" : "🧳", bild, () => zuFenster("angaben")),
-      outfits: reiseKachel("Outfits", outfitZahl ? `${outfitZahl} ${outfitZahl === 1 ? "Outfit" : "Outfits"}` : "selbst zusammenstellen", outfitFotos, "👗", bild, () => zuFenster("outfits")),
-      extras: koffer.extras ? reiseKachel("Außerdem einpacken", stand(extras.filter(x => x.gepackt).length, extras.length, "eingepackt") || "leer", [], "🧴", bild, () => zuFenster("extras")) : null,
-      todo: reiseKachel("Zu erledigen", stand(todosFertig, koffer.todos.length, "erledigt") || "noch nichts", [], "✅", bild, () => zuFenster("todo")),
-      orte: reiseKachel("Orte & Ideen", koffer.orte.length ? `${koffer.orte.length} gemerkt` : "noch nichts", [], "📍", bild, () => zuFenster("orte")),
-      chat: reiseKachel("Mit dem Chat packen", chatStand, [], "💬", bild, () => zuFenster("chat"), wartet || antwortDa) };
-    const reihe = gepackt ? [k.packliste, k.outfits, k.extras, k.todo, k.orte, k.chat, k.angaben] : [k.angaben, k.chat, k.outfits, k.todo, k.orte, k.extras];
+    // Name: gespeichert beim Tippen (kurz verzögert) und spätestens beim Verlassen, ohne Neuzeichnen (sonst ginge die Tastatur zu)
+    const name = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_NAME, value: koffer.name || "", placeholder: "z. B. Kreta Sommer 2026",
+      autocomplete: "off", enterKeyHint: "done", "aria-label": "Name der Reise" });
+    let warten = null;
+    const nameSpeichern = () => {
+      clearTimeout(warten); warten = null;
+      const neu = clean(name.value).slice(0, MAX_NAME) || null;
+      if (neu !== koffer.name) { koffer.name = neu; speichern(koffer); }
+    };
+    name.oninput = () => { clearTimeout(warten); warten = setTimeout(nameSpeichern, 600); };
+    name.onchange = nameSpeichern;
+    name.onkeydown = ev => { if (ev.key === "Enter") name.blur(); };
+    entsorgen(() => { if (warten) nameSpeichern(); });
 
-    // Ganz unten: Foto, Kopie für eine neue Reise (z. B. nächstes Jahr wieder Kreta) und Löschen
+    // Kopie für eine neue Reise (z. B. nächstes Jahr wieder Kreta) und Löschen; bei einer leeren Reise gibt es beides nicht
     const kopieren = knopf("📋 Als neue Reise kopieren", async () => {
+      nameSpeichern();
       const neu = neueReise();
       if (!neu) return;
       const kopie = JSON.parse(JSON.stringify({ eingaben: e, nrs: koffer.nrs, tage: koffer.tage, luecken: koffer.luecken, tipps: koffer.tipps, quelle: koffer.quelle, gepacktFuer: koffer.gepacktFuer,
@@ -359,18 +389,21 @@ export async function renderKoffer(box, kopf, id, items, stil, bild, oeffnen, ne
         extras: koffer.extras ? koffer.extras.map(x => ({ text: x.text, gepackt: false, menge: x.menge ?? null, selbst: !!x.selbst, eigen: !!x.eigen })) : null });
       // Das Foto kommt mit (seit 0.50); klappt das nicht, bleibt die Kopie ohne Foto
       if (koffer.foto) neu.foto = await reiseFotoKopieren(koffer.id, neu.id).then(() => true, err => { console.error(err); return false; });
-      speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du oben mit „✏️ Umbenennen“.");
-      nav.ersetze({ v: "koffer", id: neu.id });
+      speichern(neu); toast("Kopie angelegt, alle Haken sind wieder offen. Den Namen änderst du oben mit „Bearbeiten“.");
+      nav.ersetze({ v: "koffer", id: neu.id }); // „‹ Zurück“ führt dann zur alten Reise
     });
     const loeschen = knopf("🗑 Reise löschen", () => {
-      if (!leerReise(koffer) && !confirm(`${koffer.name ? `„${koffer.name}“` : "Diese Reise"} löschen?\n\nPackliste, Haken, To-dos, Orte, Foto und die Chat-Antwort dazu sind dann weg. Deine Kleidung bleibt, wie sie ist.`)) return;
+      if (!confirm(`${koffer.name ? `„${koffer.name}“` : "Diese Reise"} löschen?\n\nPackliste, Haken, To-dos, Orte, Foto und die Chat-Antwort dazu sind dann weg. Deine Kleidung bleibt, wie sie ist.`)) return;
+      clearTimeout(warten); warten = null;
       reisen = reisen.filter(r => r !== koffer); chatMerkLeeren({ koffer: { id: koffer.id } }); speichern();
       if (koffer.foto) setReiseFoto(koffer.id, null).catch(err => console.error(err));
-      toast("Reise gelöscht"); nav.back();
+      // Zwei Schritte zurück (dieses Fenster und die Seite der Reise), sonst stünde die Liste „Deine Reisen“ zweimal im Verlauf
+      toast("Reise gelöscht"); nav.zurueck(2);
     });
     const istLeer = leerReise(koffer);
-    fill(box, kopfEl, fotoBox, el("div", { class: "kacheln reise-kacheln" }, ...reihe.filter(Boolean)),
-      el("div", { class: "actions wrap reise-unten" }, fotoKnopf, fotoWeg, istLeer ? null : kopieren, istLeer ? null : loeschen));
+    return [fotoTeil, el("div", { class: "panel" }, field("Name der Reise", "freiwillig", name)),
+      istLeer ? null : el("div", { class: "reise-abschnitt" }, el("div", { class: "actions wrap" }, kopieren, loeschen),
+        el("p", { class: "hint" }, "Kopieren z. B. für nächstes Jahr: Packliste, To-dos, Orte und Foto kommen mit, alle Haken sind wieder offen."))];
   }
 
   /* ----- Fenster „Koffer packen“ bzw. „Reise & neu packen“: Angaben zur Reise ----- */

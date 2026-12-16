@@ -12,7 +12,7 @@ import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, ver
   EINGESTELLT } from "./verkauf.js?v=10";
 import { renderDingText, DETAILS } from "./ding-text.js?v=7";
 import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=7";
-import { zeichen } from "./zeichen.js?v=1";
+import { zeichen } from "./zeichen.js?v=2";
 import { gleiten, festeAnordnung } from "./bewegung.js?v=5";
 
 // Als Knöpfe nur die häufigsten, der Rest unter „Andere …“ (sonst ist jede Karte bei „Noch ergänzen“ sehr lang).

@@ -5,17 +5,17 @@
 import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=23";
 import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=13";
 import { renderStil, stilKurz } from "./stil.js?v=24";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=51";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=52";
 import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=36";
 import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=33";
 import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=15";
 import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=29";
 import { renderVinted } from "./vinted.js?v=23";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer, REISE_FENSTER } from "./koffer.js?v=19";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=15";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=15";
-import { renderKisten, kistenLaden } from "./umzug.js?v=15";
+import { renderKoffer, REISE_FENSTER } from "./koffer.js?v=20";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=16";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=16";
+import { renderKisten, kistenLaden } from "./umzug.js?v=16";
 import { renderWunsch, wunschLaden } from "./wunsch.js?v=3";
 import { renderSchonDa } from "./schonda.js?v=8";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,
@@ -72,6 +72,9 @@ function back() {
   if (current.d > 0) history.back();
   else { current = { v: "start", d: 0 }; history.replaceState(current, ""); show(0); }
 }
+// Mehrere Schritte zurück (seit 0.51: „Reise löschen“ im Fenster „Bearbeiten“ führt gleich zur Liste „Deine Reisen“; mit einem Schritt
+// stünde die Liste zweimal im Verlauf, weil die gelöschte Reise sich selbst durch die Liste ersetzt)
+function zurueckUm(n) { if (current.d >= n) history.go(-n); else back(); }
 // Knopf „‹ Zurück“: Ein zweites Tippen kurz danach zählt nicht (sonst ging es zwei Schritte zurück)
 let zurueckZeit = 0;
 const zurueckTippen = () => { const jetzt = Date.now(); if (jetzt - zurueckZeit < 700) return; zurueckZeit = jetzt; back(); };
@@ -198,9 +201,9 @@ async function render() {
       neuKnopf(() => passtHatEtwas(t.nr), () => chatHatAntwort({ teil: t }), () => passtNeu(t.nr))), items, folders, stil, s.nr, url, n => go({ v: "teil", nr: n }), neuZeichnen);
   }
   // Koffer packen (seit 0.28): ohne id die Liste „Deine Reisen“, mit id eine Reise. Den Kopf baut koffer.js selbst (Titel = Name der Reise).
-  // Seit 0.49 mit Knopf oben rechts („✏️ Umbenennen“), seit 0.50 mit Fenstern für die Bereiche der Reise (fenster)
+  // Seit 0.49 mit Knopf oben rechts (seit 0.51 „Bearbeiten“), seit 0.50 mit Fenstern für die Bereiche der Reise (fenster)
   if (s.v === "koffer") return renderKoffer(box, (titel, unter, rechts) => kopf(titel, unter, rechts), s.id || null, items, stil, url, n => go({ v: "teil", nr: n }), neuZeichnen,
-    { go, ersetze, back }, s.fenster || null);
+    { go, ersetze, back, zurueck: zurueckUm }, s.fenster || null);
   // Sachen im Haushalt (seit 0.32): Übersicht, ein Ding, Papierkorb. Eigener Speicher, darum lädt haushalt.js selbst.
   if (["haushalt", "ding", "dingText", "dingKorb"].includes(s.v)) {
     const [kisten, wuensche] = await Promise.all([kistenLaden(), wunschLaden()]);

@@ -147,17 +147,30 @@ a.ort-oeffnen{flex:0 0 auto;width:auto;text-decoration:none;white-space:nowrap}
 .ort-aendern-form{border-top:1px solid var(--line);border-left:3px solid var(--link);padding:12px 0 12px 12px;margin:0 0 6px}
 .ort-aendern-form > strong:first-child{display:block;margin-bottom:4px}
 .ort-aendern-form .field:first-of-type{border-top:0}
-/* Reise umbenennen (seit 0.49): Feld unter dem Titel */
-.reise-umbenennen{border-color:var(--link)}
-/* Seite der Reise mit Kacheln (seit 0.50): flachere Bilder als auf der Startseite, damit mehr Kacheln auf den Bildschirm passen */
-.reise-kacheln{margin-bottom:var(--gap)}
+/* Seite der Reise (seit 0.50 Kacheln, seit 0.51 nur noch zwei mit Fotos, darunter eine Liste wie in den iPhone-Einstellungen;
+   iPhone-Test 16.12.2026: große Kacheln mit kleinem Emoji wirkten wie Platzhalter). Flachere Bilder als auf der Startseite. */
+.reise-kacheln{margin-bottom:var(--gap);grid-template-columns:repeat(2,minmax(0,1fr))}
 .reise-kacheln .kachel .mosaik{aspect-ratio:3/2}
-.reise-kacheln .kachel .mosaik.leer{font-size:2.4rem;opacity:.9}
+.reise-kacheln .kachel .mosaik.leer .zeichen{width:2.6rem;height:2.6rem;color:var(--link)}
 .reise-kacheln .kachel.hervor{border:1.5px solid var(--link)}
 .reise-kacheln .kachel.hervor .anzahl{color:var(--link);font-weight:600}
+.reise-liste{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--schatten);overflow:hidden;margin-bottom:var(--gap)}
+.reise-zeile{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:10px 14px;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.reise-zeile:first-child{border-top:0}
+.reise-zeile:active{background:var(--chip)}
+.reise-zeile-sym .zeichen{width:1.5rem;height:1.5rem;display:block;color:var(--link)}
+.reise-zeile-name{flex:1;min-width:0;font-weight:600}
+.reise-zeile-stand{color:var(--muted);font-size:.9rem;text-align:right}
+.reise-zeile-pfeil{color:var(--muted);font-size:1.4rem;line-height:1;margin-left:-4px}
+.reise-zeile.hervor .reise-zeile-stand{color:var(--link);font-weight:600}
 .reise-foto{aspect-ratio:2/1;border-radius:var(--radius);overflow:hidden;background:var(--chip);margin:0 0 var(--gap)}
 .reise-foto img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
-.reise-unten{margin-top:18px}
+/* Fenster „Bearbeiten“ (seit 0.51): ohne Foto ein gestrichelter Platz zum Antippen */
+.reise-foto.leer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px;text-align:center;background:transparent;border:1.5px dashed var(--accent);color:var(--link);cursor:pointer}
+.reise-foto.leer .zeichen{width:2.2rem;height:2.2rem}
+.reise-foto-text{font-weight:600}
+.reise-foto-teil{margin-bottom:var(--gap)}
+.reise-foto-teil .reise-foto{margin-bottom:8px}
 /* Abschnitte in einem Kasten (seit 0.46: „Orte & Ideen“ in einem Kasten statt drei) */
 .reise-abschnitt{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .reise-abschnitt > strong:first-child{display:block;margin-bottom:4px}
@@ -428,6 +441,8 @@ details.panel.mehr{padding-top:12px}
 .btn.klein{min-height:44px;padding:8px 10px;font-size:.9rem}
 /* Sicherung: Datei-Knopf */
 label.btn.datei{display:inline-flex;align-items:center;margin-top:8px}
+/* In einer Knopf-Reihe gleich hoch wie die anderen Knöpfe (seit 0.51: „📷 Foto ändern“ stand sonst tiefer als „Foto entfernen“) */
+.actions > label.btn.datei{margin-top:0;justify-content:center}
 .hint ul{margin:6px 0;padding-left:20px}
 .hint li{margin:4px 0}
 /* „Sicherung wird geladen“: deckt alles ab, damit währenddessen nichts gespeichert wird, was danach überschrieben wäre */
