@@ -4,7 +4,7 @@
 // Nur die Startseite, Kleidung und Haushalt; innen erklären die ⓘ-Knöpfe. Die Seite wird abgedunkelt, ein Knopf hell hervorgehoben,
 // daneben eine Sprechblase. Unterwegs schaltet die Tour selbst zwischen Kleidung und Haushalt um und am Ende zurück.
 // Nur feste Texte, alles per textContent.
-import { el, fill } from "./ui.js?v=22";
+import { el, fill } from "./ui.js?v=23";
 
 const GESEHEN = "tourAngeboten";
 const merken = () => { try { localStorage.setItem(GESEHEN, "1"); } catch { /* nur nicht gemerkt */ } };
@@ -21,7 +21,7 @@ const STATIONEN = [
   { bereich: "kleidung", ziel: () => document.getElementById("schonKnopf"), titel: "Hab ich sowas schon?",
     text: "Im Laden ein Foto machen: Die App sagt dir, ob du schon etwas Ähnliches im Kleiderschrank hast." },
   { bereich: "kleidung", ziel: () => document.getElementById("kofferKnopf"), titel: "Reisen",
-    text: "Reise eintragen (Tage, Wetter, was du vorhast), die App packt deinen Koffer aus dem Kleiderschrank, mit einem Outfit pro Tag. Dazu To-dos und Orte, die du dir merken willst." },
+    text: "Reise eintragen (Tage, Wetter, was du vorhast), die App packt deinen Koffer aus dem Kleiderschrank, mit passenden Outfits. Dazu To-dos und Orte, die du dir merken willst." },
   { bereich: "kleidung", ziel: () => document.querySelector("#kacheln .kachel"), titel: "Dein Kleiderschrank",
     text: "Hier liegen alle Teile, dazu eigene Ordner und deine fertigen Outfits. Tippst du ein Teil an, findest du „Was passt dazu?“, Verkaufen und Verleihen." },
   { bereich: "kleidung", ziel: () => document.querySelector("#nebenKacheln button"), titel: "Mein Stil",

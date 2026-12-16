@@ -12,12 +12,12 @@
 // 5. Auf Wunsch Bild vom Outfit: Bild-Paket (die Teile groß) + Bild-Wunsch als eigene Nachricht.
 // Die App schickt selbst nichts: Die Nutzerin lädt Bilder und Text selbst im Chat hoch (Hinweis auf OpenAI/Google steht dabei).
 // Die eingefügte Antwort ist fremder Text: nur per textContent anzeigen, nur Nummern daraus übernehmen.
-import { el, fill, choice, field, mitInfo, toast, fehlerToast, beschreibung, cleanText, saisonVorschlag, wieVon, groupOf, tabelle, mobil, datumText } from "./ui.js?v=22";
-import { nrText, getMeta, setMeta, getPhoto } from "./speicher.js?v=12";
-import { stilAktuell, stilZeilen } from "./stil.js?v=23";
-import { imChat } from "./regeln.js?v=24";
+import { el, fill, choice, field, mitInfo, toast, fehlerToast, beschreibung, cleanText, saisonVorschlag, wieVon, groupOf, tabelle, mobil, datumText } from "./ui.js?v=23";
+import { nrText, getMeta, setMeta, getPhoto } from "./speicher.js?v=13";
+import { stilAktuell, stilZeilen } from "./stil.js?v=24";
+import { imChat } from "./regeln.js?v=25";
 import { GROUPS, GROUP_OF } from "./ki.js?v=9";
-import { speichernKnopf } from "./fertig.js?v=14";
+import { speichernKnopf } from "./fertig.js?v=15";
 
 const MAX_ANTWORT = 20000, MAX_ZUSATZ = 500; // Zusatz: beim Koffer bis 500 Zeichen (Reise beschreiben), sonst 300
 // Pro Sitzung gemerkt (Ansichten werden bei jedem Tippen neu gezeichnet). Antwort und Zusatz getrennt je Frage,
@@ -55,6 +55,9 @@ export function chatMerkLaden(o) {
 // „↺ Neu anfangen“: Zusatz, Antwort und Schritte dieser Frage vergessen (frage wie bei chatgptPanel)
 export const chatMerkLeeren = frage => { merk.delete(merkSchluessel(frage)); };
 export const chatHatAntwort = frage => !!merk.get(merkSchluessel(frage))?.angezeigt?.trim() || !!merk.get(merkSchluessel(frage))?.antwort?.trim();
+// Die Anfrage ist im Chat, die Antwort noch nicht eingefügt (Karte „Jetzt im Chat“, seit 0.36). Für die Kachel der Reise (seit 0.50).
+// Wie jetztZeichnen unten: Steht schon eine Antwort im Feld, wartet nichts mehr.
+export const chatWartet = frage => { const m = merk.get(merkSchluessel(frage)); return !!m?.jetzt && !m.angezeigt?.trim(); };
 
 /* ---------- Texte ---------- */
 const datum = datumText;
@@ -123,7 +126,8 @@ function aenderungText(neu, weg, verliehen = [], zurueck = [], frage = null) {
     ...(frage ? ["", "Und gleich meine Frage:", "", frage.replace(/^Hallo! /, "")] : ["", "Antworte bitte nur kurz mit „Verstanden“."])].filter(z => z !== null).join("\n");
 }
 const temperaturText = t => t ? t.replace("°", " °C") : null;
-// Koffer packen (seit 0.28): Packliste nur aus ihren Teilen, dazu ein Outfit pro Tag („Tag 1: …“, die App liest das wie Outfits)
+// Koffer packen (seit 0.28): Packliste nur aus ihren Teilen, dazu Outfits („Outfit 1: …“, die App liest das wie Outfits).
+// Bis 0.49 ein Outfit pro Tag („Tag 1: …“); seit 0.50 (Idee vom 16.12.2026) so viele Outfits wie Tage, aber an keinen Tag gebunden.
 function kofferText(k, freitext, stil) {
   const s = stilAktuell(stil), zeilen = stilMit ? stilZeilen(s) : [];
   const angaben = [["Reise", k.name ? ohneUmbruch(k.name) : null], ["Dauer", k.tage ? `${k.tage} ${k.tage === 1 ? "Tag" : "Tage"}` : null], ["Temperatur", temperaturText(k.temperatur)], ["Wetter", k.wetter?.join(", ")],
@@ -136,14 +140,18 @@ function kofferText(k, freitext, stil) {
     MODE_TEXT[s.mode] ? `- Mode: ${MODE_TEXT[s.mode]}` : null,
     zeilen.length ? "\nMein Stil (Vorlieben, keine Verbote):" : null, ...zeilen.map(z => "- " + z),
     // Seit 0.47: selbst zusammengestellte Outfits (koffer.js); der Chat übernimmt sie und plant nur den Rest
-    k.eigene?.length ? "\nDiese Outfits habe ich schon selbst zusammengestellt. Nimm ihre Teile bitte in die Packliste auf und übernimm sie genau so für ihre Tage. Plane nur die übrigen Tage neu:" : null,
+    k.eigene?.length ? "\nDiese Outfits habe ich schon selbst zusammengestellt. Nimm ihre Teile bitte in die Packliste auf. Diese Outfits brauchst du nicht noch einmal aufzuschreiben, plane nur die übrigen:" : null,
     ...(k.eigene || []).map(o => `- ${ohneUmbruch(o.titel)}: ${o.nrs.map(n => "Nr. " + nrText(n)).join(" + ")}`), "",
     "Bitte:",
     "1. Stell mir eine Packliste nur aus meinen Teilen zusammen, die sich gut untereinander kombinieren lässt, so wenig wie möglich und so viel wie nötig. Schreib sie unter „Packliste:“ und nenne jedes Teil mit Nummer und kurzer Beschreibung (z. B. „Nr. 012 – T-Shirt, braun“).",
     // Seit 0.30 (iPhone-Test 18.11.2026): Tipps und Kaufideen VOR den Tagen. Standen sie am Ende, las die App sie als Teil des letzten Tages.
-    "2. Gleich unter der Packliste (noch vor den Tagen): ein paar kurze Tipps zum Packen. Fehlt etwas Wichtiges für die ganze Reise, schreib dort auch eine Zeile „Kaufidee: …“ (höchstens 3, ohne Nummer, ohne Shops und ohne Links). Schreib Kaufideen nie in die Packliste.",
-    `3. Dann für jeden Tag ein Outfit nur aus dieser Packliste. Fang jeden Tag mit einer eigenen Zeile an, z. B. „Tag 1 (Ankunft): Nr. 012 + Nr. 031 + Nr. 007“${k.tage ? `, bis „Tag ${k.tage}“` : ""}. Schreib direkt darunter, also noch vor dem nächsten Tag, 1–2 konkrete Styling-Tipps für genau dieses Outfit (z. B. reinstecken, Ärmel krempeln, was darüber, welcher Schmuck) und kurz, warum es passt. Gehört eine Kaufidee nur zu einem Tag, schreib sie dort als Zeile „Kaufidee: …“.`,
-    "4. Schreib nach dem letzten Tag nichts mehr.", "",
+    "2. Gleich unter der Packliste (noch vor den Outfits): ein paar kurze Tipps zum Packen. Fehlt etwas Wichtiges für die ganze Reise, schreib dort auch eine Zeile „Kaufidee: …“ (höchstens 3, ohne Nummer, ohne Shops und ohne Links). Schreib Kaufideen nie in die Packliste.",
+    // Die Zahl der Outfits: so viele wie Tage, abzüglich der eigenen (die hat sie schon)
+    (() => {
+      const n = k.tage ? Math.max(1, k.tage - (k.eigene?.length || 0)) : null;
+      return `3. Dann ${n ? `${n} ${n === 1 ? "Outfit" : "Outfits"}` : "ein paar Outfits"} nur aus dieser Packliste. ${n === 1 ? "Es ist" : "Sie sind"} an keinen Tag gebunden, ich entscheide unterwegs, was ich wann anziehe. Fang jedes Outfit mit einer eigenen Zeile an, z. B. „Outfit 1 (Stadtbummel): Nr. 012 + Nr. 031 + Nr. 007“. Schreib direkt darunter, also noch vor dem nächsten Outfit, 1–2 konkrete Styling-Tipps für genau dieses Outfit (z. B. reinstecken, Ärmel krempeln, was darüber, welcher Schmuck) und kurz, wofür es passt. Gehört eine Kaufidee nur zu einem Outfit, schreib sie dort als Zeile „Kaufidee: …“.`;
+    })(),
+    "4. Schreib nach dem letzten Outfit nichts mehr.", "",
     "Antworte bitte nur mit Text und erstelle noch kein Bild. Um ein Bild bitte ich dich danach extra."
   ].filter(z => z !== null).join("\n");
 }
@@ -732,7 +740,8 @@ export function chatgptPanel(items, stil, frage, kachel) {
       const alle = [...new Set(gruppen.flatMap(g => g.teile).filter(t => !t.geloescht && t.verkauf !== "verkauft"))];
       // Seit 0.34 auch ohne verliehene Teile (die sind nicht da)
       const nrs = alle.filter(t => !t.verkauf && !t.nichtAnziehen && !t.verliehen).map(t => t.nr), draussen = alle.filter(t => t.verkauf || t.nichtAnziehen || t.verliehen);
-      const tage = outfits.filter(o => /^[^\p{L}]*tag\b/iu.test(o.name) && o.teile.length).map(o => ({ titel: amWortKuerzen(o.voll, 60), nrs: o.teile.map(t => t.nr) }));
+      // Seit 0.50 „Outfit 1 (…)“ statt „Tag 1 (…)“; alte Antworten mit „Tag“ und Chats, die „Look 1“ schreiben, gelten weiter
+      const tage = outfits.filter(o => /^[^\p{L}]*(tag|outfit|look)\b/iu.test(o.name) && o.teile.length).map(o => ({ titel: amWortKuerzen(o.voll, 60), nrs: o.teile.map(t => t.nr) }));
       if (nrs.length) {
         const knopf = el("button", { type: "button", class: "btn primary" }, `🧳 ${nrs.length === 1 ? "1 Teil" : nrs.length + " Teile"} als Packliste übernehmen`);
         knopf.onclick = () => frage.uebernehmen(nrs, tage);

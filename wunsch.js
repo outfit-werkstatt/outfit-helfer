@@ -2,8 +2,8 @@
 // schaut die App nach Wörtern, ob es so etwas schon gibt, im Haushalt und im Kleiderschrank („Hab ich sowas schon?“ ohne Foto;
 // mit Foto kommt später, wenn die Erkennung für Haushaltsdinge gemessen ist).
 // Gespeichert in meta „wunschliste“ [{ id, text, erledigt, erstellt }], kommt in die Sicherung. Texte nur per textContent/value.
-import { el, fill, toast, fehlerToast, clean, beschreibung, mitInfo } from "./ui.js?v=22";
-import { getMeta, setMeta, nrText, dingNrText } from "./speicher.js?v=12";
+import { el, fill, toast, fehlerToast, clean, beschreibung, mitInfo } from "./ui.js?v=23";
+import { getMeta, setMeta, nrText, dingNrText } from "./speicher.js?v=13";
 
 const MAX = 200, MAX_TEXT = 60, ID = /^w[a-z0-9]{1,40}$/;
 let liste = null;

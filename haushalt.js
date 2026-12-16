@@ -5,13 +5,13 @@
 // „Noch ergänzen“, bis sie „✓ Fertig“ tippt. So geht nichts verloren, wenn das iPhone die App schließt; Eingetipptes wird beim
 // Tippen gespeichert.
 // Texte nur per textContent/value, nie per innerHTML (Name, Ort, Notiz sind eingetippt).
-import { el, fill, toast, fehlerToast, field, choice, clean, cleanText, zeigeGross, datumText, markenFeld, merkeMarken, mitInfo, mitWachSperre, tabelle } from "./ui.js?v=22";
-import { addDing, allDinge, getDingFoto, updateDing, updateDinge, purgeDinge, dingNrText } from "./speicher.js?v=12";
+import { el, fill, toast, fehlerToast, field, choice, clean, cleanText, zeigeGross, datumText, markenFeld, merkeMarken, mitInfo, mitWachSperre, tabelle } from "./ui.js?v=23";
+import { addDing, allDinge, getDingFoto, updateDing, updateDinge, purgeDinge, dingNrText } from "./speicher.js?v=13";
 import { loadImage, alsJpg } from "./ki.js?v=9";
 import { preisLesen, preisText, preisPruefen, plattformPruefen, verkaufFeld, verkaufKurz, verkaufZeichen, imVerkauf, istVerkauft, VERKAUF_STUFEN,
-  EINGESTELLT } from "./verkauf.js?v=9";
-import { renderDingText, DETAILS } from "./ding-text.js?v=6";
-import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=6";
+  EINGESTELLT } from "./verkauf.js?v=10";
+import { renderDingText, DETAILS } from "./ding-text.js?v=7";
+import { verleihFeld, verliehenKurz, verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=7";
 import { zeichen } from "./zeichen.js?v=1";
 import { gleiten, festeAnordnung } from "./bewegung.js?v=5";
 

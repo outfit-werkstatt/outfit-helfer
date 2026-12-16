@@ -2,14 +2,14 @@
 // - „✅ Zu erledigen“: To-dos vor der Reise und unterwegs, zum Abhaken (todos = [{ text, erledigt, wann: "vorher" | "unterwegs" }]).
 // - „📍 Orte & Ideen“ (seit 0.43, iPhone-Test: statt eines Tagesplans eine Merkliste für die Recherche): Restaurants, Sehenswürdigkeiten,
 //   Stadtteile, Läden … mit Notiz und Link (Apple Karten, Google Maps oder eine Webseite), zum Abhaken „war ich“.
-//   orte = [{ name, art, notiz, link, erledigt }], ziel = Reiseziel als Text (steht bei „Deine Reise“, hilft beim Suchen in Karten).
+//   orte = [{ name, art, notiz, link, erledigt }], ziel = Reiseziel als Text (seit 0.50 oben im Fenster „Orte & Ideen“, hilft beim Suchen in Karten).
 //   Eine Karte in der App gibt es nicht (dafür bräuchte es einen fremden Dienst, der beim Öffnen alle Orte mitbekäme). „Öffnen“ und
 //   „📍 In Karten suchen“ öffnen den Link bzw. die Karten-App erst, wenn sie es antippt.
 //   Links nur mit https:// oder http:// (linkPruefen): Getarnte Links wie „javascript:“ werden abgelehnt.
 // Alles gehört zur Reise (meta „reisen“, in der Sicherung, beim Laden geprüft: reisenPruefen in koffer.js).
 // Texte nur per textContent/value, nie per innerHTML (alles ist eingetippt oder eingefügt).
-import { el, fill, toast, field, clean, choice, mitInfo } from "./ui.js?v=22";
-import { kopieren, vonHand } from "./chatgpt.js?v=28";
+import { el, fill, toast, field, clean, choice, mitInfo } from "./ui.js?v=23";
+import { kopieren, vonHand } from "./chatgpt.js?v=29";
 
 export const MAX_TODOS = 40, MAX_TODO_TEXT = 80, MAX_ORTE = 80, MAX_NAME = 80, MAX_NOTIZ = 160, MAX_LINK = 600, MAX_ZIEL = 60, MAX_EINFUEGEN = 20000;
 const WANN = [["vorher", "Vor der Reise", "z. B. Reisepass prüfen"], ["unterwegs", "Unterwegs", "z. B. Postkarten schreiben"]];
@@ -17,21 +17,8 @@ const WANN = [["vorher", "Vor der Reise", "z. B. Reisepass prüfen"], ["unterweg
 export const ORT_ARTEN = ["🍝 Restaurant", "☕ Café / Bar", "🏛 Sehenswürdigkeit", "🏘 Stadtteil", "🎯 Aktivität", "🛍 Laden"];
 const SONST = "Sonstiges";
 
-/* ---------- Klappen der Reise-Ansicht ---------- */
-// Seit 0.46 (iPhone-Test 09.12.2026: „alle Punkte bei der gespeicherten Reise auf- und zuklappen, dann spart man sich Scrollen“):
-// Packliste, Outfit pro Tag, Außerdem einpacken, To-dos, Orte und Tipps sind Klappen mit Zahl in der Überschrift. Offen oder zu merkt
-// sich das Gerät für alle Reisen (localStorage „reiseKlappen“, nur Anzeige, nicht in der Sicherung). schluessel = auch data-anker.
-const KLAPPEN = "reiseKlappen";
-const klappZustand = (() => {
-  try { const v = JSON.parse(localStorage.getItem(KLAPPEN)); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
-})();
-export function klappe(schluessel, standardOffen, kopf, zahl, ...inhalt) {
-  const d = el("details", { class: "klappe", "data-anker": schluessel, "data-anker-ruhig": "" },
-    el("summary", {}, el("span", {}, kopf), zahl ? el("span", { class: "klappe-zahl" }, zahl) : null), ...inhalt);
-  d.open = typeof klappZustand[schluessel] === "boolean" ? klappZustand[schluessel] : standardOffen;
-  d.ontoggle = () => { klappZustand[schluessel] = d.open; try { localStorage.setItem(KLAPPEN, JSON.stringify(klappZustand)); } catch { /* nur nicht gemerkt */ } };
-  return d;
-}
+// Seit 0.50 hat jeder Bereich der Reise sein eigenes Fenster (Kacheln in koffer.js). Die Klappen aus 0.46 (localStorage „reiseKlappen“)
+// gibt es nicht mehr; todoTeil und orteTeil geben nur noch den Inhalt ihres Fensters zurück.
 
 /* ---------- Prüfen (beim Laden aus dem Speicher und aus einer Sicherung) ---------- */
 const text = (v, max) => typeof v === "string" ? clean(v).slice(0, max).trim() || null : null;
@@ -116,11 +103,9 @@ export function todoTeil(r, { speichern, neuZeichnen }) {
       hier.length ? el("div", { class: "extra-liste" }, ...zeilen) : null,
       el("div", { class: "extra-neu" }, eingabe, knopf));
   };
-  const fertig = r.todos.filter(x => x.erledigt).length;
-  return klappe("todo", false, "✅ Zu erledigen", r.todos.length ? `${fertig} von ${r.todos.length}` : null,
-    el("div", { class: "panel" },
-      mitInfo(el("p", { class: "hint" }, "Was du vor der Reise oder unterwegs nicht vergessen willst."), "Abhaken, wenn es erledigt ist. Die Zahl oben zählt beides zusammen: erledigt von allen."),
-      ...WANN.map(gruppe)));
+  return el("div", { class: "panel" },
+    mitInfo(el("p", { class: "hint" }, "Was du vor der Reise oder unterwegs nicht vergessen willst."), "Abhaken, wenn es erledigt ist. Die Zahl auf der Kachel zählt beides zusammen: erledigt von allen."),
+    ...WANN.map(gruppe));
 }
 
 /* ---------- „📍 Orte & Ideen“ ---------- */
@@ -181,6 +166,8 @@ export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
     const oeffnen = o.link
       ? el("a", { class: "btn klein ort-oeffnen", href: o.link, target: "_blank", rel: "noopener noreferrer" }, "Öffnen")
       : el("a", { class: "btn klein ort-oeffnen", href: suchLink(o), target: "_blank", rel: "noopener noreferrer", title: "In Karten suchen", "aria-label": `${o.name} in Karten suchen` }, "📍 Suchen");
+    // Das Reiseziel steht seit 0.50 im selben Fenster und kann sich ohne Neuzeichnen ändern: Adresse erst beim Antippen bauen
+    if (!o.link) oeffnen.onclick = () => { oeffnen.href = suchLink(o); };
     const z = el("div", { class: "ort-zeile" + (o.erledigt ? " erledigt" : "") },
       el("label", {}, box, el("span", { class: "ort-text" }, el("span", { class: "ort-name" }, o.name),
         o.notiz ? el("span", { class: "ort-notiz" }, o.notiz) : null, o.link ? el("span", { class: "ort-link" }, "🔗 " + domain(o.link)) : null)),
@@ -226,16 +213,22 @@ export function orteTeil(r, { speichern, neuZeichnen, entsorgen }) {
     toast(`${Math.min(neue.length, platz)} ${Math.min(neue.length, platz) === 1 ? "Ort" : "Orte"} dazu`); neuZeichnen();
   };
 
+  // Reiseziel (seit 0.50 hier, vorher bei „Deine Reise“): Es hilft nur beim Suchen in Karten und bei der Frage nach Tipps.
+  // Gespeichert beim Verlassen des Felds; neu gezeichnet wird dabei nichts (sonst sprang die Tastatur weg).
+  const ziel = el("input", { type: "text", class: "feld-eingabe", maxLength: MAX_ZIEL, value: r.ziel || "", placeholder: "z. B. Rom", autocomplete: "off", enterKeyHint: "done", "aria-label": "Reiseziel" });
+  ziel.onkeydown = ev => { if (ev.key === "Enter") ziel.blur(); };
+  ziel.onchange = () => { r.ziel = zielPruefen(ziel.value); speichern(r); };
+
   // Seit 0.46 alles in einem Kasten (iPhone-Test 09.12.2026: Liste, „Neuer Ort“ und „Tipps vom Chat“ standen als drei getrennte Kästen da)
-  return klappe("orte", false, "📍 Orte & Ideen", r.orte.length ? String(r.orte.length) : null,
-    el("div", { class: "panel" },
-      mitInfo(el("p", { class: "hint" }, "Was du bei der Recherche findest: Restaurants, Sehenswürdigkeiten, Stadtteile, Läden …"),
-        "In Apple Karten bei einem Ort „Teilen“ → „Kopieren“ und hier bei Name oder Link einfügen: Die App nimmt Name und Link heraus. Google Maps gibt meist nur den Link, den Namen tippst du dazu.",
-        "„Öffnen“ öffnet deinen Link (Karten-App, Google Maps oder Safari). Ohne Link sucht „📍 Suchen“ den Namen in Apple Karten, zusammen mit dem Reiseziel. Erst beim Antippen geht der Name an Apple bzw. die Seite.",
-        "Unterwegs hakst du ab, wo du schon warst."),
-      r.orte.length ? null : el("p", { class: "hint" }, "Noch nichts gemerkt."),
-      ...gruppen,
-      neu,
-      el("div", { class: "reise-abschnitt" }, mitInfo(el("strong", {}, "Tipps vom Chat"), "Deine Frage geht an OpenAI bzw. Google, so wie bei den Outfits. Orte, die schon auf der Liste stehen, kommen nicht doppelt."),
-        el("div", { class: "actions" }, frage), kopierBox, field("Antwort einfügen", "Die App sortiert die Orte nach den Überschriften.", antwort), el("div", { class: "actions" }, uebernehmen))));
+  return el("div", { class: "panel" },
+    mitInfo(el("p", { class: "hint" }, "Was du bei der Recherche findest: Restaurants, Sehenswürdigkeiten, Stadtteile, Läden …"),
+      "In Apple Karten bei einem Ort „Teilen“ → „Kopieren“ und hier bei Name oder Link einfügen: Die App nimmt Name und Link heraus. Google Maps gibt meist nur den Link, den Namen tippst du dazu.",
+      "„Öffnen“ öffnet deinen Link (Karten-App, Google Maps oder Safari). Ohne Link sucht „📍 Suchen“ den Namen in Apple Karten, zusammen mit dem Reiseziel. Erst beim Antippen geht der Name an Apple bzw. die Seite.",
+      "Unterwegs hakst du ab, wo du schon warst."),
+    field("Wohin?", "freiwillig. Hilft beim Suchen in Karten.", ziel),
+    r.orte.length ? null : el("p", { class: "hint" }, "Noch nichts gemerkt."),
+    ...gruppen,
+    neu,
+    el("div", { class: "reise-abschnitt" }, mitInfo(el("strong", {}, "Tipps vom Chat"), "Deine Frage geht an OpenAI bzw. Google, so wie bei den Outfits. Orte, die schon auf der Liste stehen, kommen nicht doppelt."),
+      el("div", { class: "actions" }, frage), kopierBox, field("Antwort einfügen", "Die App sortiert die Orte nach den Überschriften.", antwort), el("div", { class: "actions" }, uebernehmen)));
 }

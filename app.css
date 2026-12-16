@@ -8,11 +8,22 @@
   --haupt:#6b4433; --haupt-ink:#fbf5f0;     /* Braun: Hauptknöpfe wie „Kleidung hinzufügen“ und „Speichern“ */
   --schatten:0 2px 12px rgba(107,68,51,.07);
   --radius:22px; --gap:12px;
-  --titel:Georgia,"Times New Roman",serif;
+  /* Überschriften seit 0.50 rund und schlicht statt Georgia (iPhone-Test 13.12.2026: „sieht eher altmodisch aus“).
+     ui-rounded = die runde Systemschrift auf dem iPhone, sonst die normale Systemschrift */
+  --titel:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   --font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 }
+/* Dunkel seit 0.50 nur noch, wenn sie es wählt: „Dunkel“ oder „Wie iPhone“ bei Dunkelmodus (darstellung.js setzt data-theme).
+   Vorher folgte die App immer dem iPhone („dunkel und düster“). Ohne Wahl bleibt sie hell. Dieselben Farben zweimal, weil CSS
+   „gewählt“ und „iPhone ist dunkel“ nicht in einer Regel verbinden kann. */
+:root[data-theme="dark"]{
+  --bg:#1c1514; --card:#281f1d; --ink:#f4e7e2; --muted:#c0a89f; --line:#3e302c; --chip:#382b28;
+  --accent:#e6a3ad; --accent-ink:#2a1717; --link:#eeb0b9;
+  --haupt:#e0c2b0; --haupt-ink:#2a1a15;
+  --schatten:none;
+}
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
+  :root[data-theme="auto"]{
     --bg:#1c1514; --card:#281f1d; --ink:#f4e7e2; --muted:#c0a89f; --line:#3e302c; --chip:#382b28;
     --accent:#e6a3ad; --accent-ink:#2a1717; --link:#eeb0b9;
     --haupt:#e0c2b0; --haupt-ink:#2a1a15;
@@ -138,6 +149,15 @@ a.ort-oeffnen{flex:0 0 auto;width:auto;text-decoration:none;white-space:nowrap}
 .ort-aendern-form .field:first-of-type{border-top:0}
 /* Reise umbenennen (seit 0.49): Feld unter dem Titel */
 .reise-umbenennen{border-color:var(--link)}
+/* Seite der Reise mit Kacheln (seit 0.50): flachere Bilder als auf der Startseite, damit mehr Kacheln auf den Bildschirm passen */
+.reise-kacheln{margin-bottom:var(--gap)}
+.reise-kacheln .kachel .mosaik{aspect-ratio:3/2}
+.reise-kacheln .kachel .mosaik.leer{font-size:2.4rem;opacity:.9}
+.reise-kacheln .kachel.hervor{border:1.5px solid var(--link)}
+.reise-kacheln .kachel.hervor .anzahl{color:var(--link);font-weight:600}
+.reise-foto{aspect-ratio:2/1;border-radius:var(--radius);overflow:hidden;background:var(--chip);margin:0 0 var(--gap)}
+.reise-foto img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.reise-unten{margin-top:18px}
 /* Abschnitte in einem Kasten (seit 0.46: „Orte & Ideen“ in einem Kasten statt drei) */
 .reise-abschnitt{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .reise-abschnitt > strong:first-child{display:block;margin-bottom:4px}
@@ -220,6 +240,10 @@ label.upload input{display:none}
 .neben button.faellig{border:1.5px solid var(--link)}
 .neben button.faellig .stand{color:var(--link);font-weight:600}
 .version{text-align:center;font-size:.75rem;color:var(--muted);margin:22px 0 0}
+/* Hell · Dunkel · Wie iPhone (seit 0.50) */
+.darstellung{display:flex;flex-direction:column;align-items:center;gap:6px;margin:26px 0 0}
+.darstellung-titel{font-size:.82rem;color:var(--muted)}
+.darstellung .chips{justify-content:center}
 .hint{font-size:.85rem;color:var(--muted);margin-top:8px}
 /* ⓘ: kleiner runder Knopf hinter einer Überschrift, Hinweis klappt darunter auf. Die Tippfläche ist größer als der Kreis. */
 .info-zeile{display:flex;align-items:center;gap:8px}
@@ -331,6 +355,8 @@ button.teil,button.kachel{font:inherit;color:inherit;text-align:left;padding:0;c
 .kachel{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;padding:6px;box-shadow:var(--schatten)}
 .kachel .mosaik{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1;background:var(--chip);gap:2px;overflow:hidden;border-radius:16px}
 .kachel .mosaik.eins{grid-template-columns:1fr;grid-template-rows:1fr}
+/* Zeichen statt Fotos mittig (seit 0.50: vorher stand der ⭐ bei „Fertige Outfits“ oben links, weil .kachel .mosaik ein Raster ist) */
+.kachel .mosaik.leer{display:flex;align-items:center;justify-content:center}
 .kachel .mosaik img{width:100%;height:100%;min-height:0;object-fit:cover;display:block}
 .kachel .name{padding:7px 4px 0;font-weight:600;overflow-wrap:anywhere}
 .kachel .anzahl{padding:0 4px 4px;font-size:.85rem;color:var(--muted)}

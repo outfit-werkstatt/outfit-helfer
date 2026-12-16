@@ -7,17 +7,17 @@
 // Erst wenn alles geprüft ist, kommt die Rückfrage – mit dem, was wirklich übernommen wird und was verloren ginge.
 // Dateiname bewusst ohne „sicherung“ (die private Sperrliste würde die Datei sonst nicht hochladen).
 import { zipErstellen, zipLesen } from "./zip-format.js?v=2";
-import { allItems, getPhoto, getFolders, getStil, getCustom, getMeta, setMeta, getOutfits, getLookFoto, replaceAll, askPersist, nrText, allDinge, getDingFoto, dingNrText } from "./speicher.js?v=12";
-import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleichen, mitInfo, ZUSTAENDE, mobil, datumText, mitWachSperre } from "./ui.js?v=22";
-import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=23";
+import { allItems, getPhoto, getFolders, getStil, getCustom, getMeta, setMeta, getOutfits, getLookFoto, getReiseFoto, replaceAll, askPersist, nrText, allDinge, getDingFoto, dingNrText } from "./speicher.js?v=13";
+import { el, fill, toast, fehlerToast, fehlerText, clean, cleanText, teilAngleichen, mitInfo, ZUSTAENDE, mobil, datumText, mitWachSperre } from "./ui.js?v=23";
+import { stilAktuell, STIL_ABSCHNITTE, MODI } from "./stil.js?v=24";
 import { GROUPS, GROUP_OF, loadImage, alsJpg } from "./ki.js?v=9";
-import { kleiderschrankSchritt } from "./chatgpt.js?v=28";
-import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=9";
-import { reisenPruefen } from "./koffer.js?v=18";
-import { dingPruefen } from "./haushalt.js?v=14";
-import { kistenPruefen } from "./umzug.js?v=14";
-import { wunschPruefen } from "./wunsch.js?v=2";
-import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=6";
+import { kleiderschrankSchritt } from "./chatgpt.js?v=29";
+import { VERKAUF_STUFEN, preisPruefen, plattformPruefen, tageSeit } from "./verkauf.js?v=10";
+import { reisenPruefen } from "./koffer.js?v=19";
+import { dingPruefen } from "./haushalt.js?v=15";
+import { kistenPruefen } from "./umzug.js?v=15";
+import { wunschPruefen } from "./wunsch.js?v=3";
+import { verliehenPruefen, verlaufPruefen } from "./verleihen.js?v=7";
 
 const APP = "Outfit-Helfer", FORMAT = 1, TAG = 24 * 3600 * 1000, ERINNERN_TAGE = 14, ERINNERN_NEU = 6;
 // Verkaufte Teile kommen erst nach so vielen Tagen nur noch mit kleinem Foto in die Sicherung (vorher kann noch etwas zurückkommen)
@@ -25,7 +25,9 @@ const KLEIN_NACH_TAGEN = 30;
 // Die ZIP wird Stück für Stück gelesen, darum darf sie groß sein; gehalten werden nur die neu gezeichneten Fotos
 // Pro Teil Foto + Vorschau, pro Outfit ein Foto; ein Mac legt je Datei noch eine „._“-Datei dazu
 // Seit 0.32 dazu pro Ding im Haushalt Foto + Vorschau
-const MAX_ZIP = 2e9, MAX_TEILE = 3000, MAX_OUTFITS = 1000, MAX_DINGE = 3000, MAX_EINTRAEGE = 4 * MAX_TEILE + 2 * MAX_OUTFITS + 4 * MAX_DINGE + 100;
+// Seit 0.50 dazu pro Reise ein Foto (höchstens 30 Reisen)
+const MAX_ZIP = 2e9, MAX_TEILE = 3000, MAX_OUTFITS = 1000, MAX_DINGE = 3000, MAX_REISE_FOTOS = 30;
+const MAX_EINTRAEGE = 4 * MAX_TEILE + 2 * MAX_OUTFITS + 4 * MAX_DINGE + 2 * MAX_REISE_FOTOS + 100;
 const utf8 = s => new TextEncoder().encode(s);
 const mb = n => (n / 1e6).toFixed(n < 10e6 ? 1 : 0).replace(".", ",") + " MB";
 const anzahl = n => `${n} ${n === 1 ? "Teil" : "Teile"}`;
@@ -42,9 +44,11 @@ const dingAnzahl = n => `${n} ${n === 1 ? "Ding" : "Dinge"} im Haushalt`;
 const dingNummern = (nrs, max = 12) => nrs.slice(0, max).map(dingNrText).join(", ") + (nrs.length > max ? ` und ${nrs.length - max} weitere` : "");
 // „Outfits/03 - Modern Smart Casual.jpg“ (Zähler vorn, damit gleiche Namen sich nicht überschreiben)
 const lookName = (o, i) => `Outfits/${String(i + 1).padStart(2, "0")} - ${ohneSonderzeichen(o.name).slice(0, 50).trim() || "Outfit"}.jpg`;
+// Fotos der Reisen (seit 0.50): „Reisen/01 - Kreta Sommer 2026.jpg“
+const reiseFotoName = (r, i) => `Reisen/${String(i + 1).padStart(2, "0")} - ${ohneSonderzeichen(r.name || "").slice(0, 50).trim() || "Reise"}.jpg`;
 const LIES_MICH = "Sicherung des Outfit-Helfers\r\n\r\n" +
   "Zum Wiederherstellen: App öffnen, auf der Startseite unten „💾 Sicherung“ antippen, dann „Sicherung auswählen …“ und diese ZIP-Datei wählen. Entpacken ist nicht nötig.\r\n\r\n" +
-  "Die Fotos heißen nach ihrer Nummer (z. B. „012 - T-Shirt braun.jpg“). Im Ordner „Outfits“ liegen die Fotos deiner fertigen Outfits, im Ordner „Haushalt“ die Fotos deiner Sachen im Haushalt (z. B. „H012 - Wasserkocher.jpg“). In angaben.json stehen alle Angaben, Ordner, „Mein Stil“, fertige Outfits, Reisen (Koffer, To-dos, Orte), Umzugskisten, die Wunschliste und eigene Knöpfe.\r\n\r\n" +
+  "Die Fotos heißen nach ihrer Nummer (z. B. „012 - T-Shirt braun.jpg“). Im Ordner „Outfits“ liegen die Fotos deiner fertigen Outfits, im Ordner „Reisen“ die Fotos deiner Reisen, im Ordner „Haushalt“ die Fotos deiner Sachen im Haushalt (z. B. „H012 - Wasserkocher.jpg“). In angaben.json stehen alle Angaben, Ordner, „Mein Stil“, fertige Outfits, Reisen (Koffer, To-dos, Orte), Umzugskisten, die Wunschliste und eigene Knöpfe.\r\n\r\n" +
   "Verkaufte Teile sind auch dabei, damit deine Übersicht „Verkauft“ erhalten bleibt. 30 Tage nach dem Verkauf nur noch mit einem kleinen Foto.\r\n\r\n" +
   "Die Datei enthält persönliche Fotos und Angaben. Nur an Menschen weitergeben, die das sehen dürfen.\r\n";
 
@@ -141,6 +145,11 @@ async function erstellen(fortschritt) {
     chatStand: chat?.zeit && chat?.teile ? { zeit: chat.zeit, teile: chat.teile, verliehen: Array.isArray(chat.verliehen) ? chat.verliehen : [] } : null,
     // Reisen aus „Koffer packen“ (seit 0.28, mit Namen und Packliste). Ältere Versionen lesen das Feld nicht.
     reisen: reisenPruefen(reisen) };
+  // Foto der Reise (seit 0.50) im Ordner „Reisen“, der Dateiname steht an der Reise (fotoDatei). Fehlt das Foto: Reise ohne Foto.
+  for (const [i, r] of json.reisen.entries()) {
+    const bild = r.foto ? await getReiseFoto(r.id).catch(() => null) : null;
+    if (bild) { dateien.push({ name: reiseFotoName(r, i), data: bild }); r.fotoDatei = reiseFotoName(r, i); } else r.foto = false;
+  }
   // Sachen im Haushalt (seit 0.32): ohne Papierkorb, mit Foto und Vorschau im Ordner „Haushalt“. Verkaufte wie bei der Kleidung
   // 30 Tage nach dem Verkauf nur noch mit der Vorschau.
   const [dingeAlle, naechsteDing] = await Promise.all([allDinge(), getMeta("naechsteDingNr")]);
@@ -381,6 +390,21 @@ async function laden(datei) {
     }
     // Reisen (seit 0.28): nur bekannte Felder, Nummern nur von Teilen, die übernommen werden
     const reisen = reisenPruefen(s.reisenRoh, kommtNr);
+    // Fotos der Reisen (seit 0.50): nur aus dem Ordner „Reisen“, neu gezeichnet wie alle Fotos. Die Reise findet ihr Foto über ihre id
+    // (reisenPruefen behält gültige ids). Fehlt es oder ist es kaputt, bleibt die Reise ohne Foto.
+    const reiseDatei = new Map(s.reisenRoh.filter(r => typeof r?.id === "string" && typeof r.fotoDatei === "string" && r.fotoDatei.startsWith("Reisen/"))
+      .map(r => [r.id, r.fotoDatei]));
+    for (const [i, r] of reisen.entries()) {
+      if (!r.foto) continue;
+      sp.text(`Fotos der Reisen prüfen: ${i + 1} von ${reisen.length} …`);
+      r.foto = false;
+      const f = z.datei(reiseDatei.get(r.id));
+      if (f) try {
+        const roh = await f.lesen();
+        fotos.set("reise:" + r.id, await fotoNeuZeichnen(roh, 1200)); fotos.set("reise-klein:" + r.id, await fotoNeuZeichnen(roh, 400));
+        r.foto = true;
+      } catch (e) { console.error(e); }
+    }
     // Sachen im Haushalt (seit 0.32): Fotos wie bei den Teilen neu zeichnen; ohne lesbares Foto wird ein Ding nicht übernommen
     const dinge = [], dingFotos = new Map(), dingFehlen = [];
     for (const [i, d] of s.dinge.entries()) {

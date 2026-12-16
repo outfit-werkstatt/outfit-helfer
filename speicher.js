@@ -9,6 +9,7 @@
 //        "outfits" = fertige Outfits [{ id, name, nrs, text, quelle: "chat"|"app"|"eigen", erstellt, geaendert, foto: true|false }].
 //        Ein Foto vom fertigen Look liegt in „fotos“ unter "outfit:<id>" (groß) und "outfit-klein:<id>" (Vorschau). Die Schlüssel
 //        sind Text, die der Teile Zahlen: So braucht es keinen neuen Speicherbereich und keinen Umbau der Datenbank.
+//        Seit 0.50 ebenso das Foto einer Reise unter "reise:<id>" und "reise-klein:<id>".
 // entwuerfe (ab DB_VERSION 2): ausgewählte Fotos, die noch nicht gespeichert sind (wartend oder erkannt), Schlüssel = id.
 //        Damit nichts verloren geht, wenn das iPhone die App beim Hinzufügen vieler Fotos schließt. Kommt nicht in die Sicherung.
 // Bilder liegen als ArrayBuffer statt als Blob: ältere Safari-Versionen hatten Fehler mit Blobs in IndexedDB.
@@ -265,7 +266,9 @@ export async function nummernZuruecksetzen() {
   let ok = false;
   tx.objectStore("teile").count().onsuccess = e => {
     if (e.target.result !== 0) return;
-    tx.objectStore("fotos").clear(); // auch die Fotos der fertigen Outfits
+    // Auch die Fotos der fertigen Outfits. Die Fotos der Reisen (seit 0.50) bleiben, die Reisen selbst bleiben ja auch.
+    const F = tx.objectStore("fotos");
+    F.getAllKeys().onsuccess = k => { for (const key of k.target.result) if (!(typeof key === "string" && key.startsWith("reise"))) F.delete(key); };
     tx.objectStore("meta").put(1, "naechsteNr");
     tx.objectStore("meta").delete("letzteSicherung");
     tx.objectStore("meta").delete("outfits");
@@ -310,6 +313,26 @@ export async function deleteOutfit(id) {
 export async function getLookFoto(id, klein = false) {
   const buf = await request((await bereich("fotos")).objectStore("fotos").get(lookSchluessel(id, klein)));
   return buf ? toBlob(buf) : null;
+}
+// Foto einer Reise (seit 0.50, Idee vom 16.12.2026): wie beim Look unter "reise:<id>" (groß) und "reise-klein:<id>" (Vorschau) in „fotos“.
+// Ob eine Reise ein Foto hat, steht an der Reise selbst (foto: true), die liegt in meta „reisen“ (koffer.js).
+const reiseSchluessel = (id, klein = false) => (klein ? "reise-klein:" : "reise:") + id;
+// foto: { gross, klein } (ArrayBuffer) = setzen, null = entfernen
+export async function setReiseFoto(id, foto) {
+  const tx = await bereich("fotos", "readwrite"), F = tx.objectStore("fotos");
+  if (foto) { F.put(foto.gross, reiseSchluessel(id)); F.put(foto.klein, reiseSchluessel(id, true)); }
+  else { F.delete(reiseSchluessel(id)); F.delete(reiseSchluessel(id, true)); }
+  await done(tx);
+}
+export async function getReiseFoto(id, klein = false) {
+  const buf = await request((await bereich("fotos")).objectStore("fotos").get(reiseSchluessel(id, klein)));
+  return buf ? toBlob(buf) : null;
+}
+// „Als neue Reise kopieren“: das Foto kommt mit
+export async function reiseFotoKopieren(von, nach) {
+  const tx = await bereich("fotos", "readwrite"), F = tx.objectStore("fotos");
+  for (const klein of [false, true]) F.get(reiseSchluessel(von, klein)).onsuccess = e => { if (e.target.result) F.put(e.target.result, reiseSchluessel(nach, klein)); };
+  await done(tx);
 }
 // Selbst eingetippte Einträge („Andere …“), pro Merkmal eine Liste: { Art: [{ wert, gruppe }], Farbe: [{ wert }], … }
 // Liegen am selben Ort wie die Teile und kommen später mit in die Sicherung.

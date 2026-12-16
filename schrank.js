@@ -2,26 +2,26 @@
 // Startseite mit Ordnern („Mein Kleiderschrank“ = immer alle Teile, dazu eigene Ordner wie Alben in der Fotos-App,
 // ein Teil kann in mehreren sein), Ordner-Ansicht mit Filtern, Teil-Ansicht (ändern, Ordner, Papierkorb), Papierkorb.
 // Jede Ansicht bekommt einen Eintrag im Verlauf, damit „Zurück“ (Knopf, Wischen, Android-Taste) funktioniert.
-import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=22";
-import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=12";
-import { renderStil, stilKurz } from "./stil.js?v=23";
-import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=50";
-import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=35";
-import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=32";
-import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=14";
-import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=28";
-import { renderVinted } from "./vinted.js?v=22";
+import { $, el, fill, toast, fehlerToast, fehlerText, swatch, clean, beschreibung, choice, field, angabenFelder, angabenVon, customReady, zeigeGross, teilAngleichen, merkeMarken, datumText } from "./ui.js?v=23";
+import { allItems, getItem, getPhoto, updateItem, updateItems, updateAll, trashItem, restoreItem, purgeItems, getFolders, setFolders, deleteFolder, setFolderItems, getStil, getMeta, setMeta, getOutfits, getLookFoto, nummernZuruecksetzen, nrText, allDinge } from "./speicher.js?v=13";
+import { renderStil, stilKurz } from "./stil.js?v=24";
+import { renderZip, zipHinweis, zipKurz } from "./zip-ansicht.js?v=51";
+import { renderPasst, miniKachel, passtStand, passtLaden, passtNeu, passtHatEtwas } from "./passt.js?v=36";
+import { renderOutfit, outfitStand, outfitLaden, outfitNeu, outfitHatEtwas } from "./outfit.js?v=33";
+import { renderFertigListe, renderFertig, outfitSpeichern, MAX_TEILE, MAX_NAME } from "./fertig.js?v=15";
+import { bildPaketBereich, chatMerkStand, chatMerkLaden, chatHatAntwort } from "./chatgpt.js?v=29";
+import { renderVinted } from "./vinted.js?v=23";
 import { GROUPS } from "./ki.js?v=9";
-import { renderKoffer } from "./koffer.js?v=18";
-import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=14";
-import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=14";
-import { renderKisten, kistenLaden } from "./umzug.js?v=14";
-import { renderWunsch, wunschLaden } from "./wunsch.js?v=2";
-import { renderSchonDa } from "./schonda.js?v=7";
+import { renderKoffer, REISE_FENSTER } from "./koffer.js?v=19";
+import { renderHaushalt, dingeAufraeumen, dingTitel } from "./haushalt.js?v=15";
+import { renderVerkaeufe, verkaeufeKurz } from "./verkaeufe.js?v=15";
+import { renderKisten, kistenLaden } from "./umzug.js?v=15";
+import { renderWunsch, wunschLaden } from "./wunsch.js?v=3";
+import { renderSchonDa } from "./schonda.js?v=8";
 import { imSchrank, imVerkauf, istVerkauft, verkaufFeld, verkaufKurz, verkaufZeichen, langeOnline, preisText,
-  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=9";
-import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=6";
-import { tourEinrichten, willkommenSichtbar } from "./tour.js?v=4";
+  ZUM_VERKAUF, EINGESTELLT, VERKAUFT, VERKAUF_NAME, VERKAUFT_NAME, LANGE_TAGE, PLATTFORMEN, MAX_PLATTFORM, plattformVon, PRIVAT } from "./verkauf.js?v=10";
+import { verleihFeld, verliehenKurz, verliehenStand, renderVerliehen, ueberfaellig } from "./verleihen.js?v=7";
+import { tourEinrichten, willkommenSichtbar } from "./tour.js?v=5";
 import { gleiten, festeAnordnung, ankerMerken, ankerHalten, mindestHoeheFrei, ziehenEinrichten } from "./bewegung.js?v=5";
 
 // Feste Ordner: „Mein Kleiderschrank“ (alle) und „Ziehe ich nicht an“ (füllt sich von selbst, erscheint nur, wenn es solche Teile gibt).
@@ -57,7 +57,8 @@ const url = blob => { const u = URL.createObjectURL(blob); urls.push(u); return 
 // Gescrollt wird im eigenen Bereich #rahmen, nicht in der ganzen Seite (wegen Uhrzeit und Akku auf dem iPhone, siehe app.css)
 const scrollStelle = () => $("rahmen").scrollTop, scrollen = y => $("rahmen").scrollTo(0, y);
 // Dieselbe Ansicht? (seit 0.25: Zweimal schnell auf eine Kachel legte zwei Einträge an, „Zurück“ musste man dann zweimal tippen)
-const gleicheAnsicht = (a, b) => ["v", "nr", "id", "zusammenstellen"].every(k => (a[k] ?? null) === (b[k] ?? null));
+// fenster (seit 0.50): ein Bereich der Reise in seinem eigenen Fenster (koffer.js)
+const gleicheAnsicht = (a, b) => ["v", "nr", "id", "zusammenstellen", "fenster"].every(k => (a[k] ?? null) === (b[k] ?? null));
 // Ungespeicherte Änderungen bei „Angaben ändern“ nicht still verwerfen (seit 0.25)
 const darfVerlassen = () => !bearbeitet || !geaendert() || confirm("Änderungen verwerfen?\n\nDu hast die Angaben geändert, aber noch nicht gespeichert.");
 export function go(state) {
@@ -197,9 +198,9 @@ async function render() {
       neuKnopf(() => passtHatEtwas(t.nr), () => chatHatAntwort({ teil: t }), () => passtNeu(t.nr))), items, folders, stil, s.nr, url, n => go({ v: "teil", nr: n }), neuZeichnen);
   }
   // Koffer packen (seit 0.28): ohne id die Liste „Deine Reisen“, mit id eine Reise. Den Kopf baut koffer.js selbst (Titel = Name der Reise).
-  // Seit 0.49 mit Knopf oben rechts („✏️ Umbenennen“)
+  // Seit 0.49 mit Knopf oben rechts („✏️ Umbenennen“), seit 0.50 mit Fenstern für die Bereiche der Reise (fenster)
   if (s.v === "koffer") return renderKoffer(box, (titel, unter, rechts) => kopf(titel, unter, rechts), s.id || null, items, stil, url, n => go({ v: "teil", nr: n }), neuZeichnen,
-    { go, ersetze, back });
+    { go, ersetze, back }, s.fenster || null);
   // Sachen im Haushalt (seit 0.32): Übersicht, ein Ding, Papierkorb. Eigener Speicher, darum lädt haushalt.js selbst.
   if (["haushalt", "ding", "dingText", "dingKorb"].includes(s.v)) {
     const [kisten, wuensche] = await Promise.all([kistenLaden(), wunschLaden()]);
@@ -947,8 +948,12 @@ export async function initSchrank() {
   if (!neuGestartet) current = history.state; else history.replaceState(current, "");
   await show(current.y || 0);
   // Neu gestartet (z. B. vom iPhone im Hintergrund geschlossen) und sie war gerade bei „Outfit finden“ / „Was passt dazu?“:
-  // gleich wieder dorthin, „Zurück“ führt zur Startseite
-  if (neuGestartet && wieder) go(wieder);
+  // gleich wieder dorthin, „Zurück“ führt zur Startseite. In einem Fenster der Reise (seit 0.50, z. B. beim Chat) liegt die Reise
+  // dazwischen, damit „Zurück“ dorthin führt (die erste Zeichnung bricht ab, sobald die zweite beginnt: render() zählt mit).
+  if (neuGestartet && wieder) {
+    if (wieder.fenster) go({ v: "koffer", id: wieder.id });
+    go(wieder);
+  }
 }
 
 /* ---------- Merken über einen Neustart (seit 0.27, Wunsch 18.11.2026) ----------
@@ -958,7 +963,7 @@ export async function initSchrank() {
    sie gerade in einer der beiden Ansichten (höchstens 2 Stunden her), öffnet sich diese wieder. */
 const SITZUNG_STUNDEN = 24, WIEDER_STUNDEN = 2, STUNDE = 3600 * 1000;
 function sitzungMerken() {
-  const ansicht = current.v === "outfit" ? { v: "outfit" } : current.v === "koffer" ? { v: "koffer", id: current.id ?? null }
+  const ansicht = current.v === "outfit" ? { v: "outfit" } : current.v === "koffer" ? { v: "koffer", id: current.id ?? null, fenster: current.fenster ?? null }
     : current.v === "passt" ? { v: "passt", nr: current.nr } : null;
   setMeta("sitzung", { zeit: new Date().toISOString(), ansicht, outfit: outfitStand(), passt: passtStand(), chat: chatMerkStand() })
     .catch(e => console.error("Merken ging nicht", e));
@@ -975,7 +980,11 @@ async function sitzungLaden() {
   outfitLaden(s.outfit); passtLaden(s.passt); chatMerkLaden(s.chat);
   if (alter >= WIEDER_STUNDEN * STUNDE || !s.ansicht) return null;
   if (s.ansicht.v === "outfit") return { v: "outfit" };
-  if (s.ansicht.v === "koffer") return typeof s.ansicht.id === "string" && /^r[a-z0-9]{1,40}$/.test(s.ansicht.id) ? { v: "koffer", id: s.ansicht.id } : { v: "koffer" };
+  if (s.ansicht.v === "koffer") {
+    if (!(typeof s.ansicht.id === "string" && /^r[a-z0-9]{1,40}$/.test(s.ansicht.id))) return { v: "koffer" };
+    // Fenster der Reise (seit 0.50) nur aus der bekannten Liste
+    return REISE_FENSTER.includes(s.ansicht.fenster) ? { v: "koffer", id: s.ansicht.id, fenster: s.ansicht.fenster } : { v: "koffer", id: s.ansicht.id };
+  }
   if (s.ansicht.v === "passt" && Number.isInteger(s.ansicht.nr) && s.ansicht.nr > 0) return { v: "passt", nr: s.ansicht.nr };
   return null;
 }

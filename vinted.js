@@ -5,10 +5,10 @@
 // Aufbau nach Verkaufs-Ratgebern: Titel = Marke + Art + Farbe + Detail + Größe (Suchwörter, kurz, ohne Emojis);
 // Beschreibung = Aufhänger, Details (Marke, Größe, Farbe, Material, Passform, Zustand), Service. Nur ihre eigenen Angaben,
 // nichts dazuerfunden. Die Notiz kommt nicht hinein (die ist privat). Texte nur als Text (value/textContent).
-import { el, fill, toast, fehlerToast, field, choice, mitInfo, markenFeld, merkeMarken, VINTED_MERKMALE, ZUSTAENDE, groupOf, tabelle, mobil } from "./ui.js?v=22";
-import { updateItem, getPhoto, nrText } from "./speicher.js?v=12";
-import { kopieren, vonHand, bilderWeitergeben } from "./chatgpt.js?v=28";
-import { verkaufFeld } from "./verkauf.js?v=9";
+import { el, fill, toast, fehlerToast, field, choice, mitInfo, markenFeld, merkeMarken, VINTED_MERKMALE, ZUSTAENDE, groupOf, tabelle, mobil } from "./ui.js?v=23";
+import { updateItem, getPhoto, nrText } from "./speicher.js?v=13";
+import { kopieren, vonHand, bilderWeitergeben } from "./chatgpt.js?v=29";
+import { verkaufFeld } from "./verkauf.js?v=10";
 
 // Seit 0.33.2 (Durchsicht 19.11.2026) auch für Kleinanzeigen und eBay, wie die Texte für den Haushalt (ding-text.js).
 // Länge des Titels: eBay erlaubt 80 Zeichen; Vinted und Kleinanzeigen laut Ratgebern etwa 50 bzw. 65 (nicht offiziell bestätigt)
